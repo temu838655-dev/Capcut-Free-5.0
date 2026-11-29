@@ -8,7 +8,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 @androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
 public class MainActivity extends Activity {
- android.net.Uri selectedVideo; TextView caption; android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper()); java.util.List<Srt.Cue> cues=new java.util.ArrayList<>(); VideoView video; EditText subtitles; android.speech.tts.TextToSpeech tts; boolean voiceReady; boolean narrate; boolean narrationBusy; String activeNarrationId=""; String lastSpoken=""; int lastPosition=-1;
+ android.net.Uri selectedVideo; TextView caption; android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper()); java.util.List<Srt.Cue> cues=new java.util.ArrayList<>(); VideoView video; EditText subtitles; android.speech.tts.TextToSpeech tts; boolean voiceReady; boolean narrate; boolean narrationBusy; String activeNarrationId=""; String lastSpoken=""; int lastPosition=-1; VoiceProfiles voiceProfiles=new VoiceProfiles();
  @Override public void onCreate(Bundle b){super.onCreate(b);
  LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(0xff0b171b);LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(18),dp(24),dp(18),dp(24));root.setBackgroundColor(0xff0b171b);root.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(dp(18),dp(18)+insets.getSystemWindowInsetTop(),dp(18),dp(24)+insets.getSystemWindowInsetBottom());return insets;});
  TextView title=new TextView(this); title.setText("Capcut Free • Android"); title.setTextSize(30);title.setTextColor(0xffeffcfb);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);root.addView(title);TextView tagline=new TextView(this);tagline.setText("STUDIO  /  VIDEO • AI • SUBTITLE");tagline.setTextColor(0xff9abdbd);tagline.setTextSize(12);root.addView(tagline);LinearLayout project=page(root,"01  •  DỰ ÁN");
@@ -44,13 +44,14 @@ public class MainActivity extends Activity {
  button(speech,"Xuất MP4 lồng tiếng offline",()->pickOfflineMp4());
  button(speech,"Xuất WAV giọng Việt miễn phí",()->pickOfflineWav());
  button(speech,"Chọn giọng Việt offline miễn phí",()->chooseOfflineVoice());
-  button(speech,"Điều chỉnh tốc độ đọc",()->chooseVoiceSpeed());
+  button(speech,"Điều chỉnh tốc độ đọc",()->chooseVoiceSpeed());button(speech,"Phân vai nhân vật • chọn giọng từng câu",()->manageVoiceProfiles());
  button(speech,"Đọc phụ đề tiếng Việt",()->{if(!voiceReady){Toast.makeText(this,"Giọng tiếng Việt chưa sẵn sàng",Toast.LENGTH_SHORT).show();return;} String text=subtitles.getText().toString().replaceAll("(?m)^\\s*\\d+\\s*$","").replaceAll("(?m)^.*-->.*$","").trim(); if(!text.isEmpty())tts.speak(text,android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"preview");});
  Switch narration=new Switch(this);narration.setText("Thuyết minh đồng bộ video");speech.addView(narration);narration.setOnCheckedChangeListener((v,on)->{narrate=on;lastSpoken="";if(!on&&tts!=null){tts.stop();narrationBusy=false;activeNarrationId="";}});
  button(speech,"Dừng đọc",()->{narration.setChecked(false);if(tts!=null)tts.stop();});
  android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.setFillViewport(true);video.setLayoutParams(new LinearLayout.LayoutParams(-1,(int)(220*getResources().getDisplayMetrics().density)));subtitles.setLayoutParams(new LinearLayout.LayoutParams(-1,(int)(180*getResources().getDisplayMetrics().density)));scroll.addView(root);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout nav=new LinearLayout(this);nav.setOrientation(LinearLayout.HORIZONTAL);nav.setPadding(dp(6),dp(8),dp(6),dp(8));shell.addView(nav);LinearLayout[] pages={project,ai,exports,speech};String[] names={"Dự án","AI Studio","Xuất","Giọng đọc"};Button[] tabs=new Button[4];for(int i=0;i<4;i++){final int index=i;Button tab=new Button(this);tabs[i]=tab;tab.setAllCaps(false);tab.setText(names[i]);tab.setTextSize(12);tab.setPadding(0,0,0,0);nav.addView(tab,new LinearLayout.LayoutParams(0,dp(52),1));tab.setOnClickListener(v->{showPage(pages,tabs,index);scroll.scrollTo(0,0);});}showPage(pages,tabs,0);setContentView(shell); handler.post(tick);
  tts=new android.speech.tts.TextToSpeech(this,status->{if(status==android.speech.tts.TextToSpeech.SUCCESS && tts!=null){voiceReady=tts.setLanguage(new java.util.Locale("vi","VN"))>=0;tts.setSpeechRate((float)voiceSpeed());tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){public void onStart(String id){handler.post(()->{if(id.equals(activeNarrationId))narrationBusy=true;});}public void onDone(String id){handler.post(()->{if(id.equals(activeNarrationId)){narrationBusy=false;activeNarrationId="";}});}public void onError(String id){handler.post(()->{if(id.equals(activeNarrationId)){narrationBusy=false;activeNarrationId="";}});}});restoreOfflineVoice();}});
- subtitles.setText(getPreferences(MODE_PRIVATE).getString("draft",""));try{cues=Srt.parse(subtitles.getText().toString());}catch(IllegalArgumentException ignored){} String saved=getPreferences(MODE_PRIVATE).getString("video",""); if(!saved.isEmpty()){selectedVideo=android.net.Uri.parse(saved);video.setVideoURI(selectedVideo);}
+ try{voiceProfiles=VoiceProfiles.deserialize(getPreferences(MODE_PRIVATE).getString("voiceProfiles",""));}catch(Exception ignored){voiceProfiles=new VoiceProfiles();}
+  subtitles.setText(getPreferences(MODE_PRIVATE).getString("draft",""));try{cues=Srt.parse(subtitles.getText().toString());}catch(IllegalArgumentException ignored){} String saved=getPreferences(MODE_PRIVATE).getString("video",""); if(!saved.isEmpty()){selectedVideo=android.net.Uri.parse(saved);video.setVideoURI(selectedVideo);}
  }
  final Runnable tick=new Runnable(){public void run(){int position=video.getCurrentPosition();String current=Srt.at(cues,position);caption.setText(current);
  if(lastPosition>=0&&Math.abs(position-lastPosition)>1000){lastSpoken="";if(narrate&&tts!=null){tts.stop();narrationBusy=false;activeNarrationId="";}}
@@ -112,6 +113,7 @@ public class MainActivity extends Activity {
      item.put("schemaVersion",2);
      item.put("updatedAt",System.currentTimeMillis());
      item.put("cueCount",parsed.size());
+     item.put("voiceProfiles",voiceProfiles.serialize());
      item.put("video",selectedVideo==null?"":selectedVideo.toString());
      item.put("srt",raw);
      getSharedPreferences("projects",MODE_PRIVATE).edit().putString(projectName,item.toString()).apply();
@@ -173,7 +175,8 @@ public class MainActivity extends Activity {
       if(selectedVideo!=null)video.setVideoURI(selectedVideo);
       subtitles.setText(raw);
       cues=parsed;
-      getPreferences(MODE_PRIVATE).edit().putString("draft",raw).putString("video",selectedVideo==null?"":selectedVideo.toString()).apply();
+      voiceProfiles=VoiceProfiles.deserialize(item.optString("voiceProfiles",""));
+      getPreferences(MODE_PRIVATE).edit().putString("draft",raw).putString("video",selectedVideo==null?"":selectedVideo.toString()).putString("voiceProfiles",voiceProfiles.serialize()).apply();
       if(selectedVideo!=null&&!videoPermission)
        Toast.makeText(this,"Đã mở phụ đề. Hãy chọn lại video vì quyền truy cập tệp đã hết hạn.",Toast.LENGTH_LONG).show();
       else Toast.makeText(this,"Đã mở dự án • "+parsed.size()+" câu phụ đề",Toast.LENGTH_SHORT).show();
@@ -267,13 +270,55 @@ public class MainActivity extends Activity {
  Toast.makeText(this,"Đang xuất MP4...",Toast.LENGTH_LONG).show();
  new Thread(()->{try{File encoded=null;try{if(WavAac.isWav(this,audio)){encoded=WavAac.encode(this,audio);VideoMux.replaceAudio(this,source,android.net.Uri.fromFile(encoded),target);}else VideoMux.replaceAudio(this,source,audio,target);}finally{if(encoded!=null&&!encoded.delete())encoded.deleteOnExit();}runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã xuất MP4",Toast.LENGTH_LONG).show();});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Xuất MP4 thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
  }
- String voiceKey,voiceName;java.util.List<Srt.Cue> voiceCues;
+ void saveVoiceProfiles(){
+ try{getPreferences(MODE_PRIVATE).edit().putString("voiceProfiles",voiceProfiles.serialize()).apply();}
+ catch(Exception e){Toast.makeText(this,"Không thể lưu phân vai: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+}
+void manageVoiceProfiles(){
+ final java.util.List<Srt.Cue> list;
+ try{list=Srt.parse(subtitles.getText().toString());}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();return;}
+ if(list.isEmpty()){Toast.makeText(this,"Hãy nhập phụ đề trước khi phân vai",Toast.LENGTH_LONG).show();return;}
+ final java.util.List<VoiceProfiles.Profile> profiles=voiceProfiles.all();
+ final String[] ids=new String[profiles.size()],labels=new String[profiles.size()];
+ for(int i=0;i<profiles.size();i++){ids[i]=profiles.get(i).id;labels[i]=profiles.get(i).name+" • "+profiles.get(i).voice;}
+ LinearLayout panel=new LinearLayout(this);panel.setPadding(dp(16),dp(8),dp(16),dp(8));panel.setOrientation(LinearLayout.VERTICAL);
+ Button add=new Button(this);add.setAllCaps(false);add.setText("＋ Thêm nhân vật / giọng mới");panel.addView(add);
+ final Spinner[] choices=new Spinner[list.size()];
+ for(int i=0;i<list.size();i++){
+  Srt.Cue cue=list.get(i);TextView title=new TextView(this);String snippet=cue.text.replace('\n',' ');if(snippet.length()>72)snippet=snippet.substring(0,69)+"…";
+  title.setText((i+1)+". "+Srt.format(cue.start)+"  •  "+snippet);title.setTextColor(0xffeffcfb);title.setPadding(0,dp(10),0,dp(3));panel.addView(title);
+  Spinner spinner=new Spinner(this);spinner.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,labels));
+  String selected=voiceProfiles.profileIdFor(cue);for(int j=0;j<ids.length;j++)if(ids[j].equals(selected)){spinner.setSelection(j);break;}
+  choices[i]=spinner;panel.addView(spinner);
+ }
+ android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(panel);
+ android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("Phân vai • "+list.size()+" câu").setView(scroll).setNegativeButton("Đóng",null).setPositiveButton("Lưu phân vai",(d,w)->{
+  try{for(int i=0;i<list.size();i++)voiceProfiles.assign(list.get(i),ids[choices[i].getSelectedItemPosition()]);saveVoiceProfiles();Toast.makeText(this,"Đã lưu phân vai cho "+list.size()+" câu",Toast.LENGTH_LONG).show();}
+  catch(Exception e){Toast.makeText(this,"Không thể lưu phân vai: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+ }).create();
+ add.setOnClickListener(v->{dialog.dismiss();addVoiceProfile();});
+ dialog.show();
+}
+void addVoiceProfile(){
+ EditText name=new EditText(this);name.setHint("Tên nhân vật (ví dụ: An, Bình, Người kể)");
+ String[] voices={"onyx:north","nova:north","onyx:central","nova:central","onyx:south","nova:south","ash:neutral","coral:neutral","echo:neutral","fable:neutral","shimmer:neutral","sage:neutral","marin:neutral","cedar:neutral"};
+ String[] labels={"Nam • Bắc","Nữ • Bắc","Nam • Trung","Nữ • Trung","Nam • Nam","Nữ • Nam","Ash","Coral","Echo","Fable","Shimmer","Sage","Marin","Cedar"};
+ Spinner voice=new Spinner(this);voice.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,labels));
+ LinearLayout fields=new LinearLayout(this);fields.setPadding(dp(16),dp(8),dp(16),0);fields.setOrientation(LinearLayout.VERTICAL);fields.addView(name);fields.addView(voice);
+ new android.app.AlertDialog.Builder(this).setTitle("Thêm nhân vật").setView(fields).setNegativeButton("Hủy",null).setPositiveButton("Thêm",(d,w)->{
+  try{String id="speaker"+System.nanoTime();voiceProfiles.addOrUpdate(id,name.getText().toString(),voices[voice.getSelectedItemPosition()]);saveVoiceProfiles();manageVoiceProfiles();}
+  catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
+ }).show();
+}
+String voiceKey,voiceName;java.util.List<Srt.Cue> voiceCues;
  void exportVoice(){
  EditText key=new EditText(this);key.setHint("API key OpenAI");key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
  String[] voices={"onyx:north","nova:north","onyx:central","nova:central","onyx:south","nova:south"};Spinner spinner=new Spinner(this);spinner.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Miền Bắc • Nam","Miền Bắc • Nữ","Miền Trung • Nam","Miền Trung • Nữ","Miền Nam • Nam","Miền Nam • Nữ"}));
  TextView speedLabel=new TextView(this);android.widget.SeekBar speed=new android.widget.SeekBar(this);speed.setMax(20);float savedSpeed=getPreferences(MODE_PRIVATE).getFloat("voiceSpeed",1.0f);speed.setProgress(Math.max(0,Math.min(20,Math.round((savedSpeed-0.75f)*40))));speedLabel.setText(String.format(java.util.Locale.ROOT,"Tốc độ đọc: %.2fx",0.75+speed.getProgress()*0.025));speed.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(android.widget.SeekBar bar,int value,boolean fromUser){speedLabel.setText(String.format(java.util.Locale.ROOT,"Tốc độ đọc: %.2fx",0.75+value*0.025));}public void onStartTrackingTouch(android.widget.SeekBar bar){}public void onStopTrackingTouch(android.widget.SeekBar bar){}});
  LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);fields.addView(key);fields.addView(spinner);fields.addView(speedLabel);fields.addView(speed);button(fields,"Nghe thử giọng (có thể tính phí)",()->previewAiVoice(key.getText().toString().trim(),voices[spinner.getSelectedItemPosition()],0.75+speed.getProgress()*0.025));
- new android.app.AlertDialog.Builder(this).setTitle("Giọng AI • gửi phụ đề đến OpenAI (có thể tính phí)").setView(fields).setNegativeButton("Hủy",null).setPositiveButton("Xuất WAV",(d,w)->{try{voiceCues=Srt.parse(subtitles.getText().toString());if(voiceCues.isEmpty())throw new IOException("Chưa có phụ đề");voiceKey=key.getText().toString().trim();key.setText("");if(voiceKey.isEmpty())return;voiceName=voices[spinner.getSelectedItemPosition()];saveVoiceSpeed((float)(0.75+speed.getProgress()*0.025));Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("audio/wav");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"dub.wav");startActivityForResult(i,6);}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}}).show();
+ new android.app.AlertDialog.Builder(this).setTitle("Giọng AI • gửi phụ đề đến OpenAI (có thể tính phí)").setView(fields).setNegativeButton("Hủy",null).setPositiveButton("Xuất WAV",(d,w)->{try{voiceCues=Srt.parse(subtitles.getText().toString());if(voiceCues.isEmpty())throw new IOException("Chưa có phụ đề");voiceKey=key.getText().toString().trim();key.setText("");if(voiceKey.isEmpty())return;voiceName=voices[spinner.getSelectedItemPosition()];
+ try{voiceProfiles.addOrUpdate(VoiceProfiles.DEFAULT_ID,"Người dẫn chuyện",voiceName);saveVoiceProfiles();}catch(Exception profileError){throw new IOException(profileError.getMessage());}
+ saveVoiceSpeed((float)(0.75+speed.getProgress()*0.025));Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("audio/wav");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"dub.wav");startActivityForResult(i,6);}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}}).show();
  }
  android.media.MediaPlayer voicePreview;File voicePreviewFile;boolean previewLoading;
  void stopVoicePreview(){if(voicePreview!=null){voicePreview.release();voicePreview=null;}if(voicePreviewFile!=null){voicePreviewFile.delete();voicePreviewFile=null;}}
@@ -290,7 +335,9 @@ public class MainActivity extends Activity {
  void renderVoice(android.net.Uri uri){
  String key=voiceKey,voice=voiceName;java.util.List<Srt.Cue> list=voiceCues;voiceKey=null;voiceCues=null;if(key==null||list==null)return;final double speed=voiceSpeed();
  Toast.makeText(this,"Đang tạo giọng AI...",Toast.LENGTH_LONG).show();
- new Thread(()->{try{AiVoice.render(this,uri,key,voice,list,speed);runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã xuất WAV",Toast.LENGTH_LONG).show();});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Xuất giọng thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
+ final VoiceProfiles profileSnapshot;
+ try{profileSnapshot=VoiceProfiles.deserialize(voiceProfiles.serialize());}catch(Exception e){Toast.makeText(this,"Không đọc được cấu hình phân vai: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
+ new Thread(()->{try{AiVoice.renderWithProfiles(this,uri,list,profileSnapshot,(text,rate,selectedVoice)->AiVoice.speech(key,selectedVoice,text,rate),speed);runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã xuất WAV với phân vai nhân vật",Toast.LENGTH_LONG).show();});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Xuất giọng thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
  }
  void scanVideo(){
  String[] languages={"Latin (Việt, Anh...)","Tiếng Trung","Tiếng Nhật","Tiếng Hàn"};
