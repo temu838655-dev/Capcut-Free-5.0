@@ -30,9 +30,10 @@ final class AiVoice {
  try(InputStream in=new FileInputStream(temp);OutputStream out=context.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Không mở được tệp xuất");byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
  }finally{if(!temp.delete())temp.deleteOnExit();}
  }
- static byte[] synthesizeToFit(SpeechSource source,String text,int capacity)throws Exception{
- if(source==null||text==null||text.trim().isEmpty()||capacity<=0)throw new IOException("Dữ liệu tổng hợp giọng không hợp lệ");
- double speed=1.0;byte[] pcm=source.synthesize(text,speed);validatePcm(pcm);
+ static byte[] synthesizeToFit(SpeechSource source,String text,int capacity)throws Exception{return synthesizeToFit(source,text,capacity,1.0);}
+ static byte[] synthesizeToFit(SpeechSource source,String text,int capacity,double baseSpeed)throws Exception{
+ if(source==null||text==null||text.trim().isEmpty()||capacity<=0||Double.isNaN(baseSpeed)||Double.isInfinite(baseSpeed)||baseSpeed<0.5||baseSpeed>2.0)throw new IOException("Dữ liệu tổng hợp giọng hoặc tốc độ không hợp lệ");
+ double speed=baseSpeed;byte[] pcm=source.synthesize(text,speed);validatePcm(pcm);
  for(int attempt=0;pcm.length/2>capacity&&attempt<3;attempt++){
  double ratio=(double)(pcm.length/2)/capacity;double next=Math.min(2.0,Math.max(speed+0.1,speed*ratio*1.05));if(next<=speed)break;
  byte[] retry=source.synthesize(text,next);validatePcm(retry);speed=next;pcm=retry;
