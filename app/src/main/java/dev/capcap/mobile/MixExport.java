@@ -60,7 +60,7 @@ final class MixExport {
    @Override public void onCompleted(Composition c,ExportResult r){
     if(canceled||finished)return;
     copying=true;handler.removeCallbacks(poll);
-    if(activity.isFinishing()||activity.isDestroyed()){cancel();return;}
+    if(activity.isFinishing()||activity.isDestroyed()){canceled=true;finish(null);return;}
     if(dialog!=null&&dialog.isShowing()){dialog.setMessage("Đang lưu video...");dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setEnabled(true);}
     Thread worker=new Thread(()->copyOutput(),"capcap-mix-copy");
     copyThread=worker;worker.start();
