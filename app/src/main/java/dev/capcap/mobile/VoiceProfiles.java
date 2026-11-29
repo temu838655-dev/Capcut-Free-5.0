@@ -121,7 +121,8 @@ final class VoiceProfiles {
         for (Profile profile : profiles.values()) {
             data.setProperty("profile." + i + ".id", profile.id);
             data.setProperty("profile." + i + ".name", profile.name);
-            data.setProperty("profile." + i + ".voice", profile.voice);\n            data.setProperty("profile." + i + ".offlineVoice", profile.offlineVoice);
+            data.setProperty("profile." + i + ".voice", profile.voice);
+            data.setProperty("profile." + i + ".offlineVoice", profile.offlineVoice);
             i++;
         }
         data.setProperty("profile.count", Integer.toString(i));
@@ -157,8 +158,13 @@ final class VoiceProfiles {
                 if (!safeVoice.matches("[a-zA-Z0-9_-]+:(north|central|south|neutral)")) {
                     throw new IOException("Cấu hình giọng đọc không hợp lệ");
                 }
-                if (result.profiles.put(id, new Profile(id, safeName, safeVoice,
-                    "2".equals(version) ? data.getProperty("profile." + i + ".offlineVoice", "") : "")) != null) {
+                String offlineVoice = "2".equals(version)
+                    ? data.getProperty("profile." + i + ".offlineVoice", "") : "";
+                if (offlineVoice.length() > 200 || offlineVoice.indexOf('\\n') >= 0
+                        || offlineVoice.indexOf('\\r') >= 0) {
+                    throw new IOException("ID giọng offline không hợp lệ");
+                }
+                if (result.profiles.put(id, new Profile(id, safeName, safeVoice, offlineVoice)) != null) {
                     throw new IOException("ID nhân vật bị trùng");
                 }
             }
