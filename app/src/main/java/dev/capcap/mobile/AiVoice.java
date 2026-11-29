@@ -38,12 +38,13 @@ final class AiVoice {
  double ratio=(double)(pcm.length/2)/capacity;double next=Math.min(2.0,Math.max(speed+0.1,speed*ratio*1.05));if(next<=speed)break;
  byte[] retry=source.synthesize(text,next);validatePcm(retry);speed=next;pcm=retry;
  }
- if(pcm.length/2>capacity)throw new IOException("Câu thoại vẫn dài hơn thời lượng phụ đề sau 3 lần điều chỉnh tốc độ. Hãy kéo dài cue hoặc rút gọn lời thoại.");
+ if(pcm.length/2>capacity)throw new IOException("Câu thoại vẫn dài hơn thời lượng phụ đề sau khi thử tăng tốc trong giới hạn an toàn. Hãy kéo dài cue hoặc rút gọn lời thoại.");
  return pcm;
  }
  static void validatePcm(byte[] pcm)throws IOException{if(pcm==null||pcm.length==0||(pcm.length&1)!=0)throw new IOException("TTS trả về dữ liệu PCM không hợp lệ");}
  static byte[] fit(byte[] pcm,int capacity)throws IOException{
- if((pcm.length&1)!=0||pcm.length==0||capacity<=0)throw new IOException("PCM hoặc thời lượng không hợp lệ");
+ validatePcm(pcm);
+ if(capacity<=0)throw new IOException("Thời lượng phụ đề không hợp lệ");
  int n=pcm.length/2;if(n>capacity)throw new IOException("Câu thoại vẫn dài hơn thời lượng phụ đề sau khi tăng tốc. Hãy kéo dài cue hoặc rút gọn lời thoại.");return pcm;
  }
  static void le(RandomAccessFile out,long value,int bytes)throws IOException{for(int i=0;i<bytes;i++)out.write((int)(value>>(8*i))&255);}
