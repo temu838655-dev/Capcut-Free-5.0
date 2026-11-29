@@ -283,6 +283,7 @@ void manageVoiceProfiles(){
  for(int i=0;i<profiles.size();i++){ids[i]=profiles.get(i).id;labels[i]=profiles.get(i).name+" • "+profiles.get(i).voice;}
  LinearLayout panel=new LinearLayout(this);panel.setPadding(dp(16),dp(8),dp(16),dp(8));panel.setOrientation(LinearLayout.VERTICAL);
  Button add=new Button(this);add.setAllCaps(false);add.setText("＋ Thêm nhân vật / giọng mới");panel.addView(add);
+ Button library=new Button(this);library.setAllCaps(false);library.setText("Quản lý / sửa / xóa hồ sơ giọng");panel.addView(library);
  final Spinner[] choices=new Spinner[list.size()];
  for(int i=0;i<list.size();i++){
   Srt.Cue cue=list.get(i);TextView title=new TextView(this);String snippet=cue.text.replace('\n',' ');if(snippet.length()>72)snippet=snippet.substring(0,69)+"…";
@@ -297,7 +298,30 @@ void manageVoiceProfiles(){
   catch(Exception e){Toast.makeText(this,"Không thể lưu phân vai: "+e.getMessage(),Toast.LENGTH_LONG).show();}
  }).create();
  add.setOnClickListener(v->{dialog.dismiss();addVoiceProfile();});
+ library.setOnClickListener(v->{dialog.dismiss();manageSpeakerLibrary();});
  dialog.show();
+}
+void manageSpeakerLibrary(){
+ final java.util.List<VoiceProfiles.Profile> profiles=voiceProfiles.all();
+ final String[] labels=new String[profiles.size()];
+ for(int i=0;i<profiles.size();i++)labels[i]=profiles.get(i).name+" • "+profiles.get(i).voice;
+ new android.app.AlertDialog.Builder(this).setTitle("Hồ sơ giọng đọc").setItems(labels,(d,index)->editVoiceProfile(profiles.get(index))).setNegativeButton("Đóng",null).show();
+}
+void editVoiceProfile(VoiceProfiles.Profile profile){
+ EditText name=new EditText(this);name.setText(profile.name);name.setHint("Tên nhân vật");
+ String[] voices={"onyx:north","nova:north","onyx:central","nova:central","onyx:south","nova:south","ash:neutral","coral:neutral","echo:neutral","fable:neutral","shimmer:neutral","sage:neutral","marin:neutral","cedar:neutral"};
+ String[] labels={"Nam • Bắc","Nữ • Bắc","Nam • Trung","Nữ • Trung","Nam • Nam","Nữ • Nam","Ash","Coral","Echo","Fable","Shimmer","Sage","Marin","Cedar"};
+ Spinner voice=new Spinner(this);voice.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,labels));
+ for(int i=0;i<voices.length;i++)if(voices[i].equals(profile.voice)){voice.setSelection(i);break;}
+ LinearLayout fields=new LinearLayout(this);fields.setPadding(dp(16),dp(8),dp(16),0);fields.setOrientation(LinearLayout.VERTICAL);fields.addView(name);fields.addView(voice);
+ android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this).setTitle("Sửa hồ sơ • "+profile.name).setView(fields).setNegativeButton("Hủy",null).setPositiveButton("Lưu",(d,w)->{
+  try{voiceProfiles.addOrUpdate(profile.id,name.getText().toString(),voices[voice.getSelectedItemPosition()]);saveVoiceProfiles();Toast.makeText(this,"Đã cập nhật hồ sơ giọng",Toast.LENGTH_SHORT).show();}
+  catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
+ });
+ if(!VoiceProfiles.DEFAULT_ID.equals(profile.id))builder.setNeutralButton("Xóa nhân vật",(d,w)->{
+  new android.app.AlertDialog.Builder(this).setMessage("Xóa "+profile.name+"? Các câu đã gán sẽ chuyển về giọng mặc định.").setNegativeButton("Hủy",null).setPositiveButton("Xóa",(q,k)->{voiceProfiles.remove(profile.id);saveVoiceProfiles();Toast.makeText(this,"Đã xóa hồ sơ",Toast.LENGTH_SHORT).show();}).show();
+ });
+ builder.show();
 }
 void addVoiceProfile(){
  EditText name=new EditText(this);name.setHint("Tên nhân vật (ví dụ: An, Bình, Người kể)");
