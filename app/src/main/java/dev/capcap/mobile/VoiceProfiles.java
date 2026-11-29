@@ -64,7 +64,7 @@ final class VoiceProfiles {
         Profile current = profiles.get(profileId);
         if (current == null) throw new IllegalArgumentException("Nhân vật không tồn tại");
         String safe = voiceName == null ? "" : voiceName.trim();
-        if (safe.length() > 200 || safe.indexOf('\\n') >= 0 || safe.indexOf('\\r') >= 0) {
+        if (safe.length() > 200 || safe.indexOf('\n') >= 0 || safe.indexOf('\r') >= 0) {
             throw new IllegalArgumentException("ID giọng offline không hợp lệ");
         }
         profiles.put(profileId, new Profile(current.id, current.name, current.voice, safe));
@@ -160,8 +160,8 @@ final class VoiceProfiles {
                 }
                 String offlineVoice = "2".equals(version)
                     ? data.getProperty("profile." + i + ".offlineVoice", "") : "";
-                if (offlineVoice.length() > 200 || offlineVoice.indexOf('\\n') >= 0
-                        || offlineVoice.indexOf('\\r') >= 0) {
+                if (offlineVoice.length() > 200 || offlineVoice.indexOf('\n') >= 0
+                        || offlineVoice.indexOf('\r') >= 0) {
                     throw new IOException("ID giọng offline không hợp lệ");
                 }
                 if (result.profiles.put(id, new Profile(id, safeName, safeVoice, offlineVoice)) != null) {
