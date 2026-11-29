@@ -39,7 +39,7 @@ final class ProjectBundle {
      String name=item.getName();
      if(name==null||name.isEmpty()||name.contains("/")||name.contains("\\")||name.equals(".")||name.equals(".."))throw new IOException("Tên tệp trong ZIP không an toàn");
      if(item.isDirectory())throw new IOException("Gói ZIP không được chứa thư mục");
-     if(name.matches("video\\\\.[A-Za-z0-9]{1,10}")){
+     if(name.matches("video\\.[A-Za-z0-9]{1,10}")){
       if(videoSeen)throw new IOException("Gói ZIP có nhiều video");
       String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(java.util.Locale.ROOT);
       temporary=File.createTempFile("capcap-import-",".tmp",context.getFilesDir());
