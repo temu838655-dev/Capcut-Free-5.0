@@ -18,6 +18,21 @@ final class AiVoice {
  interface SpeechSource{byte[] synthesize(String text,double speed)throws Exception;}
  static void renderWith(Context context,Uri uri,List<Srt.Cue> cues,SpeechSource source)throws Exception{renderWith(context,uri,cues,source,1.0);}
  static void renderWith(Context context,Uri uri,List<Srt.Cue> cues,SpeechSource source,double baseSpeed)throws Exception{
+  if(source==null)throw new IOException("Nguồn giọng đọc không hợp lệ");
+  renderInternal(context,uri,cues,(cue,speed)->source.synthesize(cue.text,speed),baseSpeed);
+ }
+ interface SpeakerSpeechSource{byte[] synthesize(String text,double speed,String voice)throws Exception;}
+ static void renderWithProfiles(Context context,Uri uri,List<Srt.Cue> cues,VoiceProfiles profiles,SpeakerSpeechSource source,double baseSpeed)throws Exception{
+  if(profiles==null||source==null)throw new IOException("Thiếu cấu hình nhân vật hoặc nguồn giọng đọc");
+  renderInternal(context,uri,cues,(cue,speed)->source.synthesize(cue.text,speed,profiles.voiceFor(cue)),baseSpeed);
+ }
+ static byte[] synthesizeCueToFit(SpeakerSpeechSource source,VoiceProfiles profiles,Srt.Cue cue,double baseSpeed)throws Exception{
+  if(source==null||profiles==null||cue==null)throw new IOException("Thiếu dữ liệu phân vai");
+  int capacity=(int)((cue.end-cue.start)*RATE/1000);
+  return synthesizeToFit((text,speed)->source.synthesize(text,speed,profiles.voiceFor(cue)),cue.text,capacity,baseSpeed);
+ }
+ interface CueSpeechSource{byte[] synthesize(Srt.Cue cue,double speed)throws Exception;}
+ static void renderInternal(Context context,Uri uri,List<Srt.Cue> cues,CueSpeechSource source,double baseSpeed)throws Exception{
  if(cues==null||cues.isEmpty()||source==null)throw new IOException("Chưa có phụ đề hợp lệ để tạo giọng");
  long end=0;for(Srt.Cue c:cues){if(c==null||c.start<0||c.end<=c.start||c.text==null||c.text.trim().isEmpty())throw new IOException("Cue phụ đề không hợp lệ");end=Math.max(end,c.end);}
  if(end>1800000||cues.size()>1000)throw new IOException("Tối đa 30 phút và 1000 câu");
@@ -25,7 +40,7 @@ final class AiVoice {
  try{
  try(RandomAccessFile out=new RandomAccessFile(temp,"rw")){
  long samples=end*RATE/1000;out.writeBytes("RIFF");le(out,36+samples*2,4);out.writeBytes("WAVEfmt ");le(out,16,4);le(out,1,2);le(out,1,2);le(out,RATE,4);le(out,RATE*2,4);le(out,2,2);le(out,16,2);out.writeBytes("data");le(out,samples*2,4);out.setLength(44+samples*2);
- for(Srt.Cue c:cues){long start=c.start*RATE/1000;int capacity=(int)((c.end-c.start)*RATE/1000);if(capacity<=0)throw new IOException("Cue quá ngắn để tạo âm thanh: "+Srt.format(c.start));byte[] pcm=synthesizeToFit(source,c.text,capacity,baseSpeed);byte[] fitted=fit(pcm,capacity);out.seek(44+start*2);byte[] existing=new byte[fitted.length];out.readFully(existing);for(int i=0;i<fitted.length;i+=2){int x=(short)((existing[i]&255)|(existing[i+1]<<8));int y=(short)((fitted[i]&255)|(fitted[i+1]<<8));int mixed=Math.max(-32768,Math.min(32767,x+y));fitted[i]=(byte)mixed;fitted[i+1]=(byte)(mixed>>8);}out.seek(44+start*2);out.write(fitted);}
+ for(Srt.Cue c:cues){long start=c.start*RATE/1000;int capacity=(int)((c.end-c.start)*RATE/1000);if(capacity<=0)throw new IOException("Cue quá ngắn để tạo âm thanh: "+Srt.format(c.start));byte[] pcm=synthesizeToFit((text,speed)->source.synthesize(c,speed),c.text,capacity,baseSpeed);byte[] fitted=fit(pcm,capacity);out.seek(44+start*2);byte[] existing=new byte[fitted.length];out.readFully(existing);for(int i=0;i<fitted.length;i+=2){int x=(short)((existing[i]&255)|(existing[i+1]<<8));int y=(short)((fitted[i]&255)|(fitted[i+1]<<8));int mixed=Math.max(-32768,Math.min(32767,x+y));fitted[i]=(byte)mixed;fitted[i+1]=(byte)(mixed>>8);}out.seek(44+start*2);out.write(fitted);}
  }
  try(InputStream in=new FileInputStream(temp);OutputStream out=context.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Không mở được tệp xuất");byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
  }finally{if(!temp.delete())temp.deleteOnExit();}
