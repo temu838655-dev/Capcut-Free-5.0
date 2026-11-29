@@ -337,7 +337,7 @@ void manageVoiceProfiles(){
 void manageSpeakerLibrary(){
  final java.util.List<VoiceProfiles.Profile> profiles=voiceProfiles.all();
  final String[] labels=new String[profiles.size()];
- for(int i=0;i<profiles.size();i++)labels[i]=profiles.get(i).name+" • "+profiles.get(i).voice;
+ for(int i=0;i<profiles.size();i++){VoiceProfiles.Profile p=profiles.get(i);labels[i]=p.name+" • AI: "+p.voice+" • Offline: "+(p.offlineVoice.isEmpty()?"Mặc định":p.offlineVoice);}
  new android.app.AlertDialog.Builder(this).setTitle("Hồ sơ giọng đọc").setItems(labels,(d,index)->editVoiceProfile(profiles.get(index))).setNegativeButton("Đóng",null).show();
 }
 void editVoiceProfile(VoiceProfiles.Profile profile){
@@ -347,10 +347,12 @@ void editVoiceProfile(VoiceProfiles.Profile profile){
  Spinner voice=new Spinner(this);voice.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,labels));
  for(int i=0;i<voices.length;i++)if(voices[i].equals(profile.voice)){voice.setSelection(i);break;}
  java.util.List<android.speech.tts.Voice> offline=installedOfflineVoices();
- String[] offlineIds=new String[offline.size()+1],offlineLabels=new String[offline.size()+1];offlineIds[0]="";offlineLabels[0]="Dùng giọng offline mặc định";
- for(int i=0;i<offline.size();i++){offlineIds[i+1]=offline.get(i).getName();offlineLabels[i+1]=offline.get(i).getName()+" • "+offline.get(i).getLocale().toString();}
+ boolean savedOfflineMissing=!profile.offlineVoice.isEmpty();for(android.speech.tts.Voice installedVoice:offline)if(profile.offlineVoice.equals(installedVoice.getName())){savedOfflineMissing=false;break;}
+ String[] offlineIds=new String[offline.size()+1+(savedOfflineMissing?1:0)],offlineLabels=new String[offline.size()+1+(savedOfflineMissing?1:0)];offlineIds[0]="";offlineLabels[0]="Dùng giọng offline mặc định";int offlineOffset=1;
+ if(savedOfflineMissing){offlineIds[1]=profile.offlineVoice;offlineLabels[1]="Đã lưu nhưng không còn cài: "+profile.offlineVoice;offlineOffset=2;}
+ for(int i=0;i<offline.size();i++){offlineIds[i+offlineOffset]=offline.get(i).getName();offlineLabels[i+offlineOffset]=offline.get(i).getName()+" • "+offline.get(i).getLocale().toString();}
  Spinner offlineVoice=new Spinner(this);offlineVoice.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,offlineLabels));
- for(int i=0;i<offlineIds.length;i++)if(offlineIds[i].equals(profile.offlineVoice)){offlineVoice.setSelection(i);break;}
+ for(int i=0;i<offlineIds.length;i++)if(profile.offlineVoice.equals(offlineIds[i])){offlineVoice.setSelection(i);break;}
  TextView offlineHint=new TextView(this);offlineHint.setText(offline.isEmpty()?"Chưa có giọng Việt offline được cài trên thiết bị. Hãy tải dữ liệu TTS Android.":"Giọng này chỉ áp dụng cho xuất WAV/MP4 offline.");
  TextView aiLabel=new TextView(this);aiLabel.setText("Giọng AI (OpenAI)");TextView offlineLabel=new TextView(this);offlineLabel.setText("Giọng Việt offline (Android TTS)");LinearLayout fields=new LinearLayout(this);fields.setPadding(dp(16),dp(8),dp(16),0);fields.setOrientation(LinearLayout.VERTICAL);fields.addView(name);fields.addView(aiLabel);fields.addView(voice);fields.addView(offlineLabel);fields.addView(offlineVoice);fields.addView(offlineHint);
  android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this).setTitle("Sửa hồ sơ • "+profile.name).setView(fields).setNegativeButton("Hủy",null).setPositiveButton("Lưu",(d,w)->{
