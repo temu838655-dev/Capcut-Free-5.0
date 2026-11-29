@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
  try{autoDubFile=File.createTempFile("offline-dub-",".wav",getCacheDir());}catch(IOException e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();return;}
  final File file=autoDubFile;autoDubSource=source;autoDubCues=list;offlineExportRunning=true;Toast.makeText(this,"Đang tạo giọng offline cho video",Toast.LENGTH_LONG).show();
  final VoiceProfiles profileSnapshot;
- try{profileSnapshot=VoiceProfiles.deserialize(voiceProfiles.serialize());}catch(Exception e){clearAutoDub();offlineExportRunning=false;Toast.makeText(this,"Không đọc được phân vai: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
+ try{profileSnapshot=VoiceProfiles.deserialize(voiceProfiles.serialize());validateOfflineProfileVoices(profileSnapshot,name);}catch(Exception e){clearAutoDub();offlineExportRunning=false;Toast.makeText(this,"Không thể xuất giọng offline: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
  new Thread(()->{try(OfflineVoice engine=new OfflineVoice(getApplicationContext(),name)){renderOfflineProfiles(getApplicationContext(),android.net.Uri.fromFile(file),list,engine,profileSnapshot,name);runOnUiThread(()->{offlineExportRunning=false;if(isDestroyed()){clearAutoDub();return;}try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("video/mp4");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"dub-offline.mp4");startActivityForResult(i,17);}catch(Exception e){clearAutoDub();Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}});}catch(Exception e){runOnUiThread(()->{offlineExportRunning=false;clearAutoDub();if(!isDestroyed())Toast.makeText(this,"Tạo giọng offline thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
  }
  void pickOfflineWav(){
@@ -74,13 +74,18 @@ public class MainActivity extends Activity {
  String name=getPreferences(MODE_PRIVATE).getString("offlineVoice","");if(name.isEmpty()){chooseOfflineVoice();return;}
  java.util.List<Srt.Cue> list=Srt.parse(subtitles.getText().toString());if(list.isEmpty()){Toast.makeText(this,"Chưa có phụ đề",Toast.LENGTH_LONG).show();return;}
  offlineExportVoice=name;offlineExportCues=list;
- try{offlineExportProfiles=VoiceProfiles.deserialize(voiceProfiles.serialize());}catch(Exception e){offlineExportVoice=null;offlineExportCues=null;Toast.makeText(this,"Không đọc được phân vai: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
+ try{offlineExportProfiles=VoiceProfiles.deserialize(voiceProfiles.serialize());validateOfflineProfileVoices(offlineExportProfiles,name);}catch(Exception e){offlineExportVoice=null;offlineExportCues=null;offlineExportProfiles=null;Toast.makeText(this,"Không thể xuất giọng offline: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
  Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("audio/wav");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"dub-offline.wav");startActivityForResult(i,18);
  }
  void finishOfflineWav(android.net.Uri target){
  final String name=offlineExportVoice;final java.util.List<Srt.Cue> list=offlineExportCues;final VoiceProfiles profiles=offlineExportProfiles;offlineExportVoice=null;offlineExportCues=null;offlineExportProfiles=null;if(target==null||name==null||list==null||offlineExportRunning)return;
  offlineExportRunning=true;Toast.makeText(this,"Đang tạo WAV offline",Toast.LENGTH_LONG).show();
  new Thread(()->{try(OfflineVoice source=new OfflineVoice(getApplicationContext(),name)){renderOfflineProfiles(getApplicationContext(),target,list,source,profiles,name);runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã xuất WAV offline",Toast.LENGTH_LONG).show();});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Xuất offline thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}finally{runOnUiThread(()->offlineExportRunning=false);}}).start();
+ }
+ void validateOfflineProfileVoices(VoiceProfiles profiles,String fallback)throws IOException{
+  java.util.Set<String> available=new java.util.HashSet<>();for(android.speech.tts.Voice voice:installedOfflineVoices())available.add(voice.getName());
+  if(fallback==null||!available.contains(fallback))throw new IOException("Giọng offline mặc định không còn cài. Hãy chọn lại giọng Việt offline.");
+  if(profiles!=null)for(VoiceProfiles.Profile profile:profiles.all())if(!profile.offlineVoice.isEmpty()&&!available.contains(profile.offlineVoice))throw new IOException("Giọng offline của "+profile.name+" không còn cài: "+profile.offlineVoice+". Hãy chọn lại trong hồ sơ nhân vật.");
  }
  void renderOfflineProfiles(android.content.Context context,android.net.Uri target,java.util.List<Srt.Cue> list,OfflineVoice engine,VoiceProfiles profiles,String fallback)throws Exception{
   AiVoice.renderInternal(context,target,list,(cue,speed)->{String selected=profiles==null?"":profiles.offlineVoiceFor(cue);engine.setVoice(selected.isEmpty()?fallback:selected);return engine.synthesize(cue.text,speed);},voiceSpeed());
