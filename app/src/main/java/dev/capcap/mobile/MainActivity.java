@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
  MediaController controls=new MediaController(this); video.setMediaController(controls);
  caption=new TextView(this); caption.setTextSize(20);caption.setTextColor(0xffe0f9ff);caption.setGravity(android.view.Gravity.CENTER); project.addView(caption);
  button(project,"Chọn video",()->pick("video/*",1));
- button(project,"Nhập phụ đề SRT / VTT / ASS",()->pick("*/*",2));button(project,"Trích xuất âm thanh hàng loạt",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("video/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(i,13);});button(project,"Lưu dự án có tên",()->saveNamed());button(project,"Mở / quản lý dự án",()->openNamed());
+ button(project,"Nhập phụ đề SRT / VTT / ASS",()->pick("*/*",2));button(project,"Trích xuất âm thanh hàng loạt",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("video/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(i,13);});button(project,"Lưu dự án có tên",()->saveNamed());button(project,"Mở / quản lý dự án",()->openNamed());button(project,"Nhập gói dự án ZIP",()->pickProjectBundle());
  LinearLayout ai=page(root,"02  •  PHỤ ĐỀ & AI");
  subtitles=new EditText(this); subtitles.setGravity(android.view.Gravity.TOP); subtitles.setHint("Nhập hoặc chỉnh sửa phụ đề SRT");subtitles.setTextColor(0xffeffcfb);subtitles.setHintTextColor(0xff9abdbd);subtitles.setBackground(panel(0xff163238,16));subtitles.setPadding(dp(14),dp(12),dp(14),dp(12)); ai.addView(subtitles,new LinearLayout.LayoutParams(-1,0,2));
  button(ai,"Tự động • nhận diện và dịch video",()->autoSubtitle(0));
@@ -262,6 +262,23 @@ public class MainActivity extends Activity {
  final android.net.Uri source=selectedVideo;if(source==null)return;
  new Thread(()->{File temp=null;try{temp=AudioExtract.extract(this,source,Long.MAX_VALUE);try(InputStream in=new FileInputStream(temp);OutputStream out=getContentResolver().openOutputStream(target,"wt")){if(out==null)throw new IOException("Không mở được tệp xuất");byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã xuất âm thanh gốc",Toast.LENGTH_LONG).show();});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Tách âm thanh thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}finally{if(temp!=null&&!temp.delete())temp.deleteOnExit();}}).start();
  }
+ void pickProjectBundle(){
+  Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("application/zip");intent.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(intent,19);
+ }
+ void importProjectBundle(android.net.Uri source){
+  Toast.makeText(this,"Đang kiểm tra và khôi phục gói dự án...",Toast.LENGTH_LONG).show();
+  new Thread(()->{ProjectBundle.Imported imported=null;try{
+   imported=ProjectBundle.read(getApplicationContext(),source);
+   final ProjectBundle.Imported result=imported;
+   runOnUiThread(()->{if(isDestroyed()){result.video.delete();return;}try{
+    String raw=result.subtitles;java.util.List<Srt.Cue> parsed=Srt.parse(raw);VoiceProfiles restored=VoiceProfiles.deserialize(result.voiceProfiles);
+    video.stopPlayback();lastSpoken="";lastPosition=-1;selectedVideo=android.net.Uri.fromFile(result.video);video.setVideoURI(selectedVideo);
+    subtitles.setText(raw);cues=parsed;voiceProfiles=restored;
+    getPreferences(MODE_PRIVATE).edit().putString("draft",raw).putString("video",selectedVideo.toString()).putString("voiceProfiles",restored.serialize()).apply();
+    Toast.makeText(this,"Đã khôi phục dự án • "+parsed.size()+" câu • "+restored.all().size()+" hồ sơ giọng",Toast.LENGTH_LONG).show();
+   }catch(Exception e){result.video.delete();Toast.makeText(this,"Không thể áp dụng dự án: "+e.getMessage(),Toast.LENGTH_LONG).show();}});
+  }catch(Exception e){if(imported!=null)imported.video.delete();final String message=e.getMessage()==null?"Tệp ZIP không hợp lệ":e.getMessage();runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Nhập dự án thất bại: "+message,Toast.LENGTH_LONG).show();});}}).start();
+ }
  void exportProject(android.net.Uri target){
  final android.net.Uri source=selectedVideo;final String srt=subtitles.getText().toString();if(source==null)return;
  final String profiles;
@@ -424,7 +441,7 @@ String voiceKey,voiceName;java.util.List<Srt.Cue> voiceCues;
  void button(LinearLayout root,String label,Runnable action){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(15);b.setGravity(android.view.Gravity.CENTER_VERTICAL|android.view.Gravity.START);boolean primary=label.startsWith("Chọn video")||label.startsWith("Xuất MP4");b.setTextColor(primary?0xff0b171b:0xffedf1ff);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x337fffff),panel(primary?0xff64e6d5:0xff252b40,14),null));b.setPadding(dp(16),dp(10),dp(16),dp(10));b.setMinHeight(dp(52));b.setOnClickListener(v->action.run());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);root.addView(b,lp);}
  void pick(String mime,int code){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType(mime);i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,code);}
  @Override protected void onPause(){super.onPause();getPreferences(MODE_PRIVATE).edit().putString("draft",subtitles.getText().toString()).apply();if(video.isPlaying())video.pause();if(tts!=null)tts.stop();narrationBusy=false;activeNarrationId="";lastSpoken="";lastPosition=-1;}
- @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==18){finishOfflineWav(result==RESULT_OK&&data!=null?data.getData():null);return;}if(code==17){finishAutoExport(result==RESULT_OK&&data!=null?data.getData():null);return;}if(code==13){if(result==RESULT_OK&&data!=null)batchPick(data);return;}if(code==14){if(result==RESULT_OK&&data!=null&&data.getData()!=null)batchExtract(data.getData());else batchSources=null;return;}if((code==8||code==10)&&(result!=RESULT_OK||data==null||data.getData()==null)){muxVideo=null;muxAudio=null;}if(code==6&&(result!=RESULT_OK||data==null||data.getData()==null)){voiceKey=null;voiceCues=null;}if(result!=RESULT_OK||data==null||data.getData()==null)return;
+ @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==19){if(result==RESULT_OK&&data!=null&&data.getData()!=null)importProjectBundle(data.getData());return;}if(code==18){finishOfflineWav(result==RESULT_OK&&data!=null?data.getData():null);return;}if(code==17){finishAutoExport(result==RESULT_OK&&data!=null?data.getData():null);return;}if(code==13){if(result==RESULT_OK&&data!=null)batchPick(data);return;}if(code==14){if(result==RESULT_OK&&data!=null&&data.getData()!=null)batchExtract(data.getData());else batchSources=null;return;}if((code==8||code==10)&&(result!=RESULT_OK||data==null||data.getData()==null)){muxVideo=null;muxAudio=null;}if(code==6&&(result!=RESULT_OK||data==null||data.getData()==null)){voiceKey=null;voiceCues=null;}if(result!=RESULT_OK||data==null||data.getData()==null)return;
  try{if(code==1){lastSpoken="";lastPosition=-1;selectedVideo=data.getData();getContentResolver().takePersistableUriPermission(selectedVideo,Intent.FLAG_GRANT_READ_URI_PERMISSION);getPreferences(MODE_PRIVATE).edit().putString("video",selectedVideo.toString()).apply();video.setVideoURI(selectedVideo);video.start();}
  else if(code==2){try(InputStream in=getContentResolver().openInputStream(data.getData());ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>2000000)throw new IOException("Tệp quá lớn");out.write(buf,0,n);}subtitles.setText(new String(out.toByteArray(),StandardCharsets.UTF_8));}}
  else if(code==12){extractSound(data.getData());}
