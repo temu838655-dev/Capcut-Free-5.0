@@ -41,6 +41,14 @@ Trạng thái trong tài liệu này dựa trên mã nguồn đã đọc. “Có
 - Trạng thái bận được giải phóng qua callback hoàn tất/lỗi của Android TextToSpeech; có đặt trạng thái bận ngay khi gửi yêu cầu để tránh race trước callback `onStart`.
 - Giới hạn còn lại: đây là đồng bộ kiểu best-effort dựa trên `VideoView` và Android TTS, chưa phải time-stretch/phoneme alignment. Câu dài hơn khoảng hiển thị có thể bị bỏ qua hoặc kết thúc sau cue; cần kiểm thử trên nhiều TTS engine và video thực tế trước khi coi là đạt.
 
+## Gia cố chất lượng xuất giọng WAV
+
+- Kiểm tra danh sách cue, mốc bắt đầu/kết thúc, nội dung và PCM trước khi ghi WAV; từ chối dữ liệu rỗng hoặc sai định dạng.
+- Khi âm thanh dài hơn thời lượng cue, thử tổng hợp lại với tốc độ tăng dần có giới hạn (tối đa 2.0x, tối đa 3 lần điều chỉnh) thay vì nội suy/ép mẫu làm thay đổi cao độ.
+- Nếu câu vẫn không vừa thời lượng sau các lần thử, dừng xuất và báo người dùng kéo dài cue hoặc rút gọn lời thoại; không âm thầm xuất giọng méo.
+- Bổ sung unit tests cho PCM hợp lệ, PCM lỗi, thử tăng tốc và trường hợp cue không thể vừa thời lượng.
+- Chưa chạy unit tests/build hoặc kiểm tra chất lượng nghe trên thiết bị; các thay đổi mới chỉ được xác nhận đã ghi vào repository.
+
 ## So sánh năng lực
 
 | Năng lực | CapCap | Capcut-Free-5.0 hiện tại | Khoảng cách |
