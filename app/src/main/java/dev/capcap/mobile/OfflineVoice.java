@@ -13,9 +13,14 @@ final class OfflineVoice implements AutoCloseable,AiVoice.SpeechSource {
  CountDownLatch ready=new CountDownLatch(1);int[] status={TextToSpeech.ERROR};
  tts=new TextToSpeech(this.context,s->{status[0]=s;ready.countDown();});
  try{if(!ready.await(30,TimeUnit.SECONDS)||status[0]!=TextToSpeech.SUCCESS)throw new IOException("TTS chưa sẵn sàng");
- Voice selected=null;java.util.Set<Voice> voices=tts.getVoices();if(voices!=null)for(Voice v:voices)if(v.getName().equals(name)&&"vi".equals(v.getLocale().getLanguage())&&!v.isNetworkConnectionRequired()&&(v.getFeatures()==null||!v.getFeatures().contains("notInstalled")))selected=v;
- if(selected==null||tts.setVoice(selected)!=TextToSpeech.SUCCESS)throw new IOException("Giọng Việt offline không khả dụng");
+ setVoice(name);
  }catch(Exception e){tts.shutdown();throw e;}
+ }
+ void setVoice(String name)throws IOException{
+ if(name==null||name.trim().isEmpty())throw new IOException("Chưa chọn giọng Việt offline cho nhân vật");
+ Voice selected=null;java.util.Set<Voice> voices=tts.getVoices();
+ if(voices!=null)for(Voice v:voices)if(name.equals(v.getName())&&"vi".equals(v.getLocale().getLanguage())&&!v.isNetworkConnectionRequired()&&(v.getFeatures()==null||!v.getFeatures().contains("notInstalled"))){selected=v;break;}
+ if(selected==null||tts.setVoice(selected)!=TextToSpeech.SUCCESS)throw new IOException("Giọng Việt offline không còn khả dụng: "+name+". Hãy chọn lại giọng trong hồ sơ nhân vật.");
  }
  public byte[] synthesize(String text,double speed)throws Exception{
  File file=File.createTempFile("offline-",".wav",context.getCacheDir());
