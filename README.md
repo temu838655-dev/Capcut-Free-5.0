@@ -22,7 +22,7 @@ An independent Android video subtitle and dubbing workspace inspired by the work
 - Manual multi-character voice profiles for AI WAV export and automatic AI MP4 dubbing: assign a named speaker and voice/accent to each subtitle cue; the renderer selects the configured voice per cue without modifying SRT/VTT/ASS text.
 - Voice export retries a too-long cue at a bounded higher synthesis speed; it rejects audio that still cannot fit instead of silently resampling it and changing pitch.
 - WAV voice rendering, audio extraction, audio replacement/mixing, and MP4 export using Android media APIs.
-- Local named projects and ZIP project bundles; named projects record a schema version, save time, subtitle count, video URI, subtitle data, and serialized speaker profiles/assignments. ZIP bundles also include `voice-profiles.properties` as companion metadata. Restore validates subtitle content and handles expired video-file permissions without discarding the subtitles.
+- Local named projects and ZIP project bundles; named projects record a schema version, save time, subtitle count, video URI, subtitle data, and serialized speaker profiles/assignments. ZIP bundles also include `voice-profiles.properties` as companion metadata, and can be imported in-app to restore the video, subtitles, and speaker assignments. Restore validates subtitle content and handles expired video-file permissions without discarding the subtitles.
 
 ## Current limitations
 
