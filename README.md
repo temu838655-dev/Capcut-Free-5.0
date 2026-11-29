@@ -19,16 +19,16 @@ An independent Android video subtitle and dubbing workspace inspired by the work
   - partial-result preservation so completed translations remain and untouched source cues are not discarded when a later batch fails.
 - On-device ML Kit translation after its language model is downloaded.
 - OpenAI TTS and Android-installed offline Vietnamese TTS voices, with a selectable 0.75x–1.25x reading-speed control in Voice Studio.
-- Manual multi-character voice profiles for AI WAV export: assign a named speaker and voice/accent to each subtitle cue; assignments are stored as project metadata without modifying SRT/VTT/ASS text. The renderer selects the configured voice per cue.
+- Manual multi-character voice profiles for AI WAV export and automatic AI MP4 dubbing: assign a named speaker and voice/accent to each subtitle cue; the renderer selects the configured voice per cue without modifying SRT/VTT/ASS text.
 - Voice export retries a too-long cue at a bounded higher synthesis speed; it rejects audio that still cannot fit instead of silently resampling it and changing pitch.
 - WAV voice rendering, audio extraction, audio replacement/mixing, and MP4 export using Android media APIs.
-- Local named projects and ZIP project bundles; named projects record a schema version, save time, subtitle count, video URI, subtitle data, and serialized speaker profiles/assignments. Restore validates subtitle content and handles expired video-file permissions without discarding the subtitles.
+- Local named projects and ZIP project bundles; named projects record a schema version, save time, subtitle count, video URI, subtitle data, and serialized speaker profiles/assignments. ZIP bundles also include `voice-profiles.properties` as companion metadata. Restore validates subtitle content and handles expired video-file permissions without discarding the subtitles.
 
 ## Current limitations
 
 - Whisper transcription is online; a complete bundled offline ASR pipeline is not yet implemented.
 - The timeline is currently subtitle-focused, not a complete multi-track NLE.
-- Dedicated source separation (Vocals/BGM), automatic speaker diarization/character detection, and a full offline neural TTS engine are not yet implemented. Manual speaker assignment is currently supported for AI WAV export; it is not yet wired into every offline and automatic MP4 dubbing path.
+- Dedicated source separation (Vocals/BGM), automatic speaker diarization/character detection, and a full offline neural TTS engine are not yet implemented. Manual speaker assignment is supported for AI WAV export and automatic AI MP4 dubbing; per-character selection through Android offline TTS is not yet implemented.
 - AI translation and cloud TTS send the selected text/audio to the configured provider. If a fallback provider is configured, subtitle text may also be sent to that provider.
 - Android TTS offline voice availability depends on the speech engines and Vietnamese voice data installed on the device.
 - Named projects currently use Android SharedPreferences and are capped at 1.5 MB of UTF-8 subtitle text per project; a dedicated database/file-backed project library with autosave history is still future work.
