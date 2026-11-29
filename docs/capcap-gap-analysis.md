@@ -49,6 +49,14 @@ Trạng thái trong tài liệu này dựa trên mã nguồn đã đọc. “Có
 - Bổ sung unit tests cho PCM hợp lệ, PCM lỗi, thử tăng tốc và trường hợp cue không thể vừa thời lượng.
 - Chưa chạy unit tests/build hoặc kiểm tra chất lượng nghe trên thiết bị; các thay đổi mới chỉ được xác nhận đã ghi vào repository.
 
+## Voice Studio: tốc độ đọc và căn thời lượng
+
+- Bổ sung thanh chỉnh tốc độ đọc 0,75x–1,25x theo bước 0,025x; tốc độ được lưu trong tuỳ chọn ứng dụng và dùng cho nghe thử, xuất WAV AI, xuất WAV offline và luồng lồng tiếng tự động.
+- Khi cue vượt thời lượng, engine thử tăng tốc tổng hợp theo tỷ lệ cần thiết, tối đa 2,0x và tối đa 3 lần thử bổ sung.
+- Không còn nội suy co ngắn PCM để ép vừa cue vì thao tác đó làm thay đổi cao độ. Nếu vẫn không vừa, quá trình xuất báo lỗi để người dùng kéo dài cue hoặc rút gọn lời thoại.
+- Bổ sung kiểm thử logic cho tốc độ cơ sở, retry tăng tốc, PCM lỗi và cue không thể căn vừa.
+- Chưa xác nhận build/unit test và chưa nghe thử trên thiết bị Android; tính tương thích tốc độ tối đa của từng engine TTS vẫn cần kiểm thử thực tế.
+
 ## So sánh năng lực
 
 | Năng lực | CapCap | Capcut-Free-5.0 hiện tại | Khoảng cách |
