@@ -5,6 +5,34 @@ import java.util.ArrayList;
 import java.util.List;
 import static org.junit.Assert.*;
 public class AiVoiceTest {
+
+ private static void writeLe(java.io.DataOutputStream out,int value,int bytes)throws Exception{for(int i=0;i<bytes;i++)out.write((value>>>(8*i))&255);}
+ private static java.io.File makeWav(int rate,int channels,int bits,byte[] pcm)throws Exception{
+  java.io.File file=java.io.File.createTempFile("offline-voice-test-",".wav");
+  try(java.io.DataOutputStream out=new java.io.DataOutputStream(new java.io.FileOutputStream(file))){
+   out.writeBytes("RIFF");writeLe(out,36+pcm.length,4);out.writeBytes("WAVE");out.writeBytes("fmt ");writeLe(out,16,4);
+   writeLe(out,1,2);writeLe(out,channels,2);writeLe(out,rate,4);writeLe(out,rate*channels*bits/8,4);
+   writeLe(out,channels*bits/8,2);writeLe(out,bits,2);out.writeBytes("data");writeLe(out,pcm.length,4);out.write(pcm);
+  }return file;
+ }
+ @Test public void offlineWavReaderPreservesMonoPcm()throws Exception{
+  byte[] pcm={0x34,0x12,0,(byte)0x80};java.io.File file=makeWav(24000,1,16,pcm);
+  try{assertArrayEquals(pcm,OfflineVoice.readPcm(file));}finally{assertTrue(file.delete()||!file.exists());}
+ }
+ @Test public void offlineWavReaderDownmixesStereo()throws Exception{
+  byte[] pcm={(byte)0xe8,0x03,0x18,(byte)0xfc,(byte)0xd0,0x07,(byte)0xa0,0x0f};
+  java.io.File file=makeWav(24000,2,16,pcm);
+  try{byte[] result=OfflineVoice.readPcm(file);assertEquals(4,result.length);assertEquals(0,(short)((result[0]&255)|(result[1]<<8)));assertEquals(3000,(short)((result[2]&255)|(result[3]<<8)));}
+  finally{assertTrue(file.delete()||!file.exists());}
+ }
+ @Test public void offlineWavReaderResamplesToProjectRate()throws Exception{
+  byte[] pcm={(byte)0xe8,0x03,(byte)0xb8,0x0b,(byte)0x88,0x13,0x58,0x1b};java.io.File file=makeWav(48000,1,16,pcm);
+  try{byte[] result=OfflineVoice.readPcm(file);assertEquals(4,result.length);assertEquals(1000,(short)((result[0]&255)|(result[1]<<8)));assertEquals(5000,(short)((result[2]&255)|(result[3]<<8)));}
+  finally{assertTrue(file.delete()||!file.exists());}
+ }
+ @Test(expected=IOException.class) public void offlineWavReaderRejectsUnsupportedBitDepth()throws Exception{
+  java.io.File file=makeWav(24000,1,8,new byte[]{1,2});try{OfflineVoice.readPcm(file);}finally{file.delete();}
+ }
  @Test public void preservesShortAudio()throws Exception{
   byte[] pcm={1,0,2,0};
   assertArrayEquals(pcm,AiVoice.fit(pcm,4));
