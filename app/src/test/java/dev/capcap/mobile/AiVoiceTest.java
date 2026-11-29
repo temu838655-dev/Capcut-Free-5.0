@@ -33,6 +33,18 @@ public class AiVoiceTest {
  @Test(expected=IOException.class) public void offlineWavReaderRejectsUnsupportedBitDepth()throws Exception{
   java.io.File file=makeWav(24000,1,8,new byte[]{1,2});try{OfflineVoice.readPcm(file);}finally{file.delete();}
  }
+ @Test public void overlappingNarrationKeepsHeadroomBelowClipping(){
+  assertEquals(20000,AiVoice.mixSample(12000,8000));
+  assertEquals(-20000,AiVoice.mixSample(-12000,-8000));
+ }
+ @Test public void overlappingNarrationSoftLimitsPositiveAndNegativePeaks(){
+  int positive=AiVoice.mixSample(30000,12000);
+  int negative=AiVoice.mixSample(-30000,-12000);
+  assertTrue(positive>24576&&positive<32767);
+  assertEquals(-positive,negative);
+  assertEquals(32767,AiVoice.mixSample(32767,32767));
+  assertEquals(-32767,AiVoice.mixSample(-32768,-32768));
+ }
  @Test public void preservesShortAudio()throws Exception{
   byte[] pcm={1,0,2,0};
   assertArrayEquals(pcm,AiVoice.fit(pcm,4));
