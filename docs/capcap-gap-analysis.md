@@ -136,9 +136,9 @@ Không tuyên bố tương đương CapCap chỉ vì các nút chức năng đã
 - Gán giọng theo từng cue bằng fingerprint SHA-256 từ thời gian bắt đầu, thời gian kết thúc và nội dung. Việc sắp xếp lại danh sách cue không làm lệch phân vai; khi nội dung hoặc timestamp của một cue thay đổi, cue đó cần được rà soát và gán lại.
 - Metadata phân vai được lưu cùng dự án có tên và trong bản nháp ứng dụng; SRT/VTT/ASS vẫn giữ nguyên định dạng, không chèn thẻ riêng làm hỏng khả năng tương thích.
 - Bộ kết xuất WAV và luồng tự động lồng tiếng AI xuất MP4 có đường xử lý chọn voice riêng cho từng cue, giữ nguyên kiểm tra PCM và giới hạn tăng tốc đã có.
-- Gói ZIP dự án kèm `voice-profiles.properties` để bảo toàn hồ sơ/assignment như metadata companion; ứng dụng hiện chưa có luồng nhập ZIP để khôi phục metadata này.
+- Gói ZIP dự án kèm `voice-profiles.properties`; đã bổ sung luồng nhập ZIP trong ứng dụng, kiểm tra cấu trúc và giới hạn kích thước, phục hồi video, SRT và hồ sơ phân vai. Video được sao chép vào vùng lưu trữ riêng của ứng dụng để không phụ thuộc quyền URI của tệp ZIP gốc.
 - Bổ sung unit tests cho lưu/đọc hồ sơ, phân vai, fallback về giọng mặc định, xóa hồ sơ và chọn đúng voice cho từng cue.
 
-**Giới hạn hiện tại:** giao diện phân vai đang ở mức gán thủ công từng cue; chưa có diarization tự động, chưa tự suy luận danh tính nhân vật từ nội dung, chưa áp dụng hồ sơ nhiều giọng cho Android offline TTS, và ZIP metadata chưa có chức năng import/restore trong ứng dụng. Những phần này cần triển khai riêng và kiểm thử thực tế.
+**Giới hạn hiện tại:** giao diện phân vai đang ở mức gán thủ công từng cue; chưa có diarization tự động, chưa tự suy luận danh tính nhân vật từ nội dung, chưa áp dụng hồ sơ nhiều giọng cho Android offline TTS. Những phần này cần triển khai riêng và kiểm thử thực tế.
 
-**Trạng thái xác minh:** commit `04756c3` cho giao diện quản lý hồ sơ đã vượt build/lint/unit tests và Android Emulator smoke test. Các commit mở rộng phân vai sang AI MP4 và ZIP metadata đang được GitHub Actions kiểm tra; chỉ xác nhận đạt khi workflow mới nhất hoàn tất.
+**Trạng thái xác minh:** commit `04756c3` cho giao diện quản lý hồ sơ đã vượt build/lint/unit tests và Android Emulator smoke test. Các commit mở rộng phân vai sang AI MP4 và ZIP import/restore đang được GitHub Actions kiểm tra; chỉ xác nhận đạt khi workflow mới nhất hoàn tất.
