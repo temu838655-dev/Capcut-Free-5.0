@@ -73,8 +73,8 @@ public class VoiceProfilesTest {
     }
 
     @Test public void versionOneMetadataLoadsWithEmptyOfflineVoice() throws Exception {
-        String old = "version=1\\nprofile.count=1\\nprofile.0.id=narrator\\n"
-                + "profile.0.name=Narrator\\nprofile.0.voice=onyx:north\\n";
+        String old = "version=1\nprofile.count=1\nprofile.0.id=narrator\n"
+                + "profile.0.name=Narrator\nprofile.0.voice=onyx:north\n";
         VoiceProfiles restored = VoiceProfiles.deserialize(old);
         Srt.Cue line = cue(0, 1000, "Hello");
         assertEquals("onyx:north", restored.voiceFor(line));
@@ -83,7 +83,7 @@ public class VoiceProfilesTest {
 
     @Test(expected = IllegalArgumentException.class)
     public void rejectsInvalidOfflineVoiceId() {
-        new VoiceProfiles().setOfflineVoice(VoiceProfiles.DEFAULT_ID, "bad\\nvoice");
+        new VoiceProfiles().setOfflineVoice(VoiceProfiles.DEFAULT_ID, "bad\nvoice");
     }
 
     @Test(expected = IllegalArgumentException.class)
