@@ -32,6 +32,12 @@ public class AiVoiceTest {
  @Test(expected=IOException.class) public void rejectsCueThatStillDoesNotFitAfterRetries()throws Exception{
   AiVoice.synthesizeToFit((text,speed)->new byte[300],"Câu quá dài",100);
  }
+ @Test(expected=IOException.class) public void rejectsNullPcm()throws Exception{
+  AiVoice.fit(null,10);
+ }
+ @Test(expected=IOException.class) public void rejectsZeroCapacity()throws Exception{
+  AiVoice.fit(new byte[]{1,0},0);
+ }
  @Test(expected=IOException.class) public void rejectsMalformedPcm()throws Exception{
   AiVoice.fit(new byte[]{1,2,3},10);
  }
