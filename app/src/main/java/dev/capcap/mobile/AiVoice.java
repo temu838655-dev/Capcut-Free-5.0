@@ -14,22 +14,32 @@ final class AiVoice {
  }
  interface SpeechSource{byte[] synthesize(String text,double speed)throws Exception;}
  static void renderWith(Context context,Uri uri,List<Srt.Cue> cues,SpeechSource source)throws Exception{
- long end=0;for(Srt.Cue c:cues)end=Math.max(end,c.end);
+ if(cues==null||cues.isEmpty()||source==null)throw new IOException("Chưa có phụ đề hợp lệ để tạo giọng");
+ long end=0;for(Srt.Cue c:cues){if(c==null||c.start<0||c.end<=c.start||c.text==null||c.text.trim().isEmpty())throw new IOException("Cue phụ đề không hợp lệ");end=Math.max(end,c.end);}
  if(end>1800000||cues.size()>1000)throw new IOException("Tối đa 30 phút và 1000 câu");
  File temp=File.createTempFile("dub-",".wav",context.getCacheDir());
  try{
  try(RandomAccessFile out=new RandomAccessFile(temp,"rw")){
  long samples=end*RATE/1000;out.writeBytes("RIFF");le(out,36+samples*2,4);out.writeBytes("WAVEfmt ");le(out,16,4);le(out,1,2);le(out,1,2);le(out,RATE,4);le(out,RATE*2,4);le(out,2,2);le(out,16,2);out.writeBytes("data");le(out,samples*2,4);out.setLength(44+samples*2);
- for(Srt.Cue c:cues){long start=c.start*RATE/1000;int capacity=(int)((c.end-c.start)*RATE/1000);byte[] pcm=source.synthesize(c.text,1.0);if(capacity>0&&pcm.length/2>capacity*1.15){double speed=Math.min(1.8,Math.max(1.05,(double)(pcm.length/2)/capacity));try{byte[] retry=source.synthesize(c.text,speed);if(retry.length>0&&(retry.length&1)==0&&retry.length<pcm.length)pcm=retry;}catch(IOException retryError){if(pcm.length/2>capacity*2L)throw retryError;}}byte[] fitted=fit(pcm,capacity);out.seek(44+start*2);byte[] existing=new byte[fitted.length];out.readFully(existing);for(int i=0;i<fitted.length;i+=2){int x=(short)((existing[i]&255)|(existing[i+1]<<8));int y=(short)((fitted[i]&255)|(fitted[i+1]<<8));int mixed=Math.max(-32768,Math.min(32767,x+y));fitted[i]=(byte)mixed;fitted[i+1]=(byte)(mixed>>8);}out.seek(44+start*2);out.write(fitted);}
+ for(Srt.Cue c:cues){long start=c.start*RATE/1000;int capacity=(int)((c.end-c.start)*RATE/1000);if(capacity<=0)throw new IOException("Cue quá ngắn để tạo âm thanh: "+Srt.format(c.start));byte[] pcm=synthesizeToFit(source,c.text,capacity);byte[] fitted=fit(pcm,capacity);out.seek(44+start*2);byte[] existing=new byte[fitted.length];out.readFully(existing);for(int i=0;i<fitted.length;i+=2){int x=(short)((existing[i]&255)|(existing[i+1]<<8));int y=(short)((fitted[i]&255)|(fitted[i+1]<<8));int mixed=Math.max(-32768,Math.min(32767,x+y));fitted[i]=(byte)mixed;fitted[i+1]=(byte)(mixed>>8);}out.seek(44+start*2);out.write(fitted);}
  }
  try(InputStream in=new FileInputStream(temp);OutputStream out=context.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Không mở được tệp xuất");byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
  }finally{if(!temp.delete())temp.deleteOnExit();}
  }
+ static byte[] synthesizeToFit(SpeechSource source,String text,int capacity)throws Exception{
+ if(source==null||text==null||text.trim().isEmpty()||capacity<=0)throw new IOException("Dữ liệu tổng hợp giọng không hợp lệ");
+ double speed=1.0;byte[] pcm=source.synthesize(text,speed);validatePcm(pcm);
+ for(int attempt=0;pcm.length/2>capacity&&attempt<3;attempt++){
+ double ratio=(double)(pcm.length/2)/capacity;double next=Math.min(2.0,Math.max(speed+0.1,speed*ratio*1.05));if(next<=speed)break;
+ byte[] retry=source.synthesize(text,next);validatePcm(retry);speed=next;pcm=retry;
+ }
+ if(pcm.length/2>capacity)throw new IOException("Câu thoại vẫn dài hơn thời lượng phụ đề sau 3 lần điều chỉnh tốc độ. Hãy kéo dài cue hoặc rút gọn lời thoại.");
+ return pcm;
+ }
+ static void validatePcm(byte[] pcm)throws IOException{if(pcm==null||pcm.length==0||(pcm.length&1)!=0)throw new IOException("TTS trả về dữ liệu PCM không hợp lệ");}
  static byte[] fit(byte[] pcm,int capacity)throws IOException{
  if((pcm.length&1)!=0||pcm.length==0||capacity<=0)throw new IOException("PCM hoặc thời lượng không hợp lệ");
- int n=pcm.length/2;if(n<=capacity)return pcm;
- if(n>capacity*2L)throw new IOException("Câu thoại dài hơn gấp đôi thời lượng; hãy chỉnh phụ đề");
- byte[] result=new byte[capacity*2];for(int i=0;i<capacity;i++){double pos=capacity==1?0:(double)i*(n-1)/(capacity-1);int j=(int)pos,k=Math.min(n-1,j+1);int x=(short)((pcm[j*2]&255)|(pcm[j*2+1]<<8));int y=(short)((pcm[k*2]&255)|(pcm[k*2+1]<<8));int sample=(int)Math.round(x+(y-x)*(pos-j));result[i*2]=(byte)sample;result[i*2+1]=(byte)(sample>>8);}return result;
+ int n=pcm.length/2;if(n>capacity)throw new IOException("Câu thoại vẫn dài hơn thời lượng phụ đề sau khi tăng tốc. Hãy kéo dài cue hoặc rút gọn lời thoại.");return pcm;
  }
  static void le(RandomAccessFile out,long value,int bytes)throws IOException{for(int i=0;i<bytes;i++)out.write((int)(value>>(8*i))&255);}
  static byte[] speech(String key,String voice,String text)throws Exception{return speech(key,voice,text,1.0);}
