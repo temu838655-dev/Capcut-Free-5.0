@@ -10,20 +10,21 @@ final class ProjectBundle {
  private static final int MAX_PROFILE_BYTES=2_000_000;
  private static final long MAX_VIDEO_BYTES=4L*1024*1024*1024;
  static final class Imported {
-  final File video;
-  final String subtitles;
-  final String voiceProfiles;
+  final File video;final String subtitles;final String voiceProfiles;
   Imported(File video,String subtitles,String voiceProfiles){this.video=video;this.subtitles=subtitles;this.voiceProfiles=voiceProfiles;}
  }
  static void write(Context c,Uri source,Uri target,String srt)throws IOException{write(c,source,target,srt,new VoiceProfiles().serialize());}
  static void write(Context c,Uri source,Uri target,String srt,String voiceProfiles)throws IOException{
-  Srt.parse(srt);String profileData=VoiceProfiles.deserialize(voiceProfiles).serialize();String mime=c.getContentResolver().getType(source);String extension=mime==null?null:android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);if(extension==null||!extension.matches("[a-zA-Z0-9]{1,10}"))extension="bin";
+  Srt.parse(srt);String profileData=VoiceProfiles.deserialize(voiceProfiles).serialize();
+  String mime=c.getContentResolver().getType(source);String extension=mime==null?null:android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
+  if(extension==null||!extension.matches("[a-zA-Z0-9]{1,10}"))extension="bin";
   String video="video."+extension;
   try(InputStream in=c.getContentResolver().openInputStream(source);OutputStream out=c.getContentResolver().openOutputStream(target,"wt")){
    if(in==null||out==null)throw new IOException("Không mở được tệp");
    try(ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(out))){
     zip.setLevel(0);zip.putNextEntry(new ZipEntry(video));byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)zip.write(buf,0,n);zip.closeEntry();
-    zip.setLevel(6);entry(zip,"subtitles.srt",srt);entry(zip,"voice-profiles.properties",profileData);entry(zip,"README.txt","CapCap Android project exchange bundle\nExtract the ZIP, then import "+video+" and subtitles.srt into your video editor.\nvoice-profiles.properties stores CapCap speaker and voice assignments as companion metadata.\nThis is not a native CapCut draft.\n");
+    zip.setLevel(6);entry(zip,"subtitles.srt",srt);entry(zip,"voice-profiles.properties",profileData);
+    entry(zip,"README.txt","CapCap Android project exchange bundle\nExtract the ZIP, then import "+video+" and subtitles.srt into your video editor.\nvoice-profiles.properties stores CapCap speaker and voice assignments as companion metadata.\nThis is not a native CapCut draft.\n");
    }
   }
  }
@@ -32,12 +33,13 @@ final class ProjectBundle {
   try(InputStream raw=context.getContentResolver().openInputStream(source)){
    if(raw==null)throw new IOException("Không mở được gói ZIP");
    try(ZipInputStream zip=new ZipInputStream(new BufferedInputStream(raw))){
-    ZipEntry item;
-     ZipEntry item;int entryCount=0;
-     while((item=zip.getNextEntry())!=null){if(++entryCount>32)throw new IOException("Gói ZIP có quá nhiều mục");
-      if(name==null||name.isEmpty()||name.contains("/")||name.contains("\\")||name.equals(".")||name.equals(".."))throw new IOException("Tên tệp trong ZIP không an toàn");
+    ZipEntry item;int entryCount=0;
+    while((item=zip.getNextEntry())!=null){
+     if(++entryCount>32)throw new IOException("Gói ZIP có quá nhiều mục");
+     String name=item.getName();
+     if(name==null||name.isEmpty()||name.contains("/")||name.contains("\\")||name.equals(".")||name.equals(".."))throw new IOException("Tên tệp trong ZIP không an toàn");
      if(item.isDirectory())throw new IOException("Gói ZIP không được chứa thư mục");
-      if(name.matches("video\\\\.[A-Za-z0-9]{1,10}")){
+     if(name.matches("video\\\\.[A-Za-z0-9]{1,10}")){
       if(videoSeen)throw new IOException("Gói ZIP có nhiều video");
       String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(java.util.Locale.ROOT);
       temporary=File.createTempFile("capcap-import-",".tmp",context.getFilesDir());
