@@ -18,7 +18,8 @@ An independent Android video subtitle and dubbing workspace inspired by the work
   - 12-cue batches and a rolling three-cue source/translation context;
   - partial-result preservation so completed translations remain and untouched source cues are not discarded when a later batch fails.
 - On-device ML Kit translation after its language model is downloaded.
-- OpenAI TTS and Android-installed offline Vietnamese TTS voices.
+- OpenAI TTS and Android-installed offline Vietnamese TTS voices, with a selectable 0.75x–1.25x reading-speed control in Voice Studio.
+- Voice export retries a too-long cue at a bounded higher synthesis speed; it rejects audio that still cannot fit instead of silently resampling it and changing pitch.
 - WAV voice rendering, audio extraction, audio replacement/mixing, and MP4 export using Android media APIs.
 - Local named projects and ZIP project bundles; named projects record a schema version, save time, subtitle count, video URI, and subtitle data. Restore validates subtitle content and handles expired video-file permissions without discarding the subtitles.
 
