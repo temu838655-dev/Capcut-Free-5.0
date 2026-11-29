@@ -135,9 +135,10 @@ Không tuyên bố tương đương CapCap chỉ vì các nút chức năng đã
 - Bổ sung mô hình hồ sơ giọng đọc theo dự án: ID nhân vật, tên hiển thị và cấu hình giọng/giọng vùng.
 - Gán giọng theo từng cue bằng fingerprint SHA-256 từ thời gian bắt đầu, thời gian kết thúc và nội dung. Việc sắp xếp lại danh sách cue không làm lệch phân vai; khi nội dung hoặc timestamp của một cue thay đổi, cue đó cần được rà soát và gán lại.
 - Metadata phân vai được lưu cùng dự án có tên và trong bản nháp ứng dụng; SRT/VTT/ASS vẫn giữ nguyên định dạng, không chèn thẻ riêng làm hỏng khả năng tương thích.
-- Bộ kết xuất WAV có đường xử lý chọn voice riêng cho từng cue, giữ nguyên kiểm tra PCM và giới hạn tăng tốc đã có.
+- Bộ kết xuất WAV và luồng tự động lồng tiếng AI xuất MP4 có đường xử lý chọn voice riêng cho từng cue, giữ nguyên kiểm tra PCM và giới hạn tăng tốc đã có.
+- Gói ZIP dự án kèm `voice-profiles.properties` để bảo toàn hồ sơ/assignment như metadata companion; ứng dụng hiện chưa có luồng nhập ZIP để khôi phục metadata này.
 - Bổ sung unit tests cho lưu/đọc hồ sơ, phân vai, fallback về giọng mặc định, xóa hồ sơ và chọn đúng voice cho từng cue.
 
-**Giới hạn hiện tại:** giao diện phân vai đang ở mức gán thủ công từng cue; chưa có diarization tự động, chưa tự suy luận danh tính nhân vật từ nội dung, và chưa áp dụng hồ sơ nhiều giọng cho toàn bộ luồng lồng tiếng offline hoặc tự động xuất MP4. Những phần này cần triển khai riêng và kiểm thử thực tế.
+**Giới hạn hiện tại:** giao diện phân vai đang ở mức gán thủ công từng cue; chưa có diarization tự động, chưa tự suy luận danh tính nhân vật từ nội dung, chưa áp dụng hồ sơ nhiều giọng cho Android offline TTS, và ZIP metadata chưa có chức năng import/restore trong ứng dụng. Những phần này cần triển khai riêng và kiểm thử thực tế.
 
-**Trạng thái xác minh:** các workflow trước đó cho phần điều chỉnh tốc độ đọc đã hoàn tất build/lint/unit tests và Android Emulator smoke test thành công. Các commit bổ sung hồ sơ nhiều nhân vật, bộ kết xuất và giao diện đang được GitHub Actions kiểm tra; chưa coi là đã vượt CI cho đến khi workflow mới nhất hoàn tất.
+**Trạng thái xác minh:** commit `04756c3` cho giao diện quản lý hồ sơ đã vượt build/lint/unit tests và Android Emulator smoke test. Các commit mở rộng phân vai sang AI MP4 và ZIP metadata đang được GitHub Actions kiểm tra; chỉ xác nhận đạt khi workflow mới nhất hoàn tất.
