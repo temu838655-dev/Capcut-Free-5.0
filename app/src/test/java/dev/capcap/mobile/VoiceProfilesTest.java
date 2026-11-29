@@ -72,6 +72,24 @@ public class VoiceProfilesTest {
         assertEquals("", restored.offlineVoiceFor(cue(1200, 2400, "Câu dẫn")));
     }
 
+    @Test public void updatingAiVoiceKeepsSelectedOfflineVoice() throws Exception {
+        VoiceProfiles profiles = new VoiceProfiles();
+        profiles.addOrUpdate("hero", "Nhân vật chính", "nova:south");
+        profiles.setOfflineVoice("hero", "installed-vietnamese-voice");
+        profiles.addOrUpdate("hero", "Nhân vật chính mới", "coral:central");
+        Srt.Cue line = cue(0, 1000, "Xin chào");
+        profiles.assign(line, "hero");
+        assertEquals("coral:central", profiles.voiceFor(line));
+        assertEquals("installed-vietnamese-voice", profiles.offlineVoiceFor(line));
+    }
+
+    @Test public void missingOfflineVoiceIsPreservedInProjectMetadata() throws Exception {
+        VoiceProfiles profiles = new VoiceProfiles();
+        profiles.setOfflineVoice(VoiceProfiles.DEFAULT_ID, "voice-from-another-device");
+        VoiceProfiles restored = VoiceProfiles.deserialize(profiles.serialize());
+        assertEquals("voice-from-another-device", restored.all().get(0).offlineVoice);
+    }
+
     @Test public void versionOneMetadataLoadsWithEmptyOfflineVoice() throws Exception {
         String old = "version=1\nprofile.count=1\nprofile.0.id=narrator\n"
                 + "profile.0.name=Narrator\nprofile.0.voice=onyx:north\n";
