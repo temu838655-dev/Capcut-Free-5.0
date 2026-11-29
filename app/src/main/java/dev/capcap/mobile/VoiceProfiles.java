@@ -30,11 +30,13 @@ final class VoiceProfiles {
         final String id;
         final String name;
         final String voice;
+        final String offlineVoice;
 
-        Profile(String id, String name, String voice) {
+        Profile(String id, String name, String voice, String offlineVoice) {
             this.id = id;
             this.name = name;
             this.voice = voice;
+            this.offlineVoice = offlineVoice == null ? "" : offlineVoice;
         }
     }
 
@@ -42,7 +44,7 @@ final class VoiceProfiles {
     private final Map<String, String> assignments = new LinkedHashMap<>();
 
     VoiceProfiles() {
-        profiles.put(DEFAULT_ID, new Profile(DEFAULT_ID, "Người dẫn chuyện", "onyx:north"));
+        profiles.put(DEFAULT_ID, new Profile(DEFAULT_ID, "Người dẫn chuyện", "onyx:north", ""));
     }
 
     synchronized void addOrUpdate(String id, String name, String voice) {
@@ -55,7 +57,22 @@ final class VoiceProfiles {
         if (!profiles.containsKey(id) && profiles.size() >= MAX_PROFILES) {
             throw new IllegalStateException("Tối đa " + MAX_PROFILES + " nhân vật");
         }
-        profiles.put(id, new Profile(id, safeName, safeVoice));
+        profiles.put(id, new Profile(id, safeName, safeVoice, profiles.containsKey(id) ? profiles.get(id).offlineVoice : ""));
+    }
+
+    synchronized void setOfflineVoice(String profileId, String voiceName) {
+        Profile current = profiles.get(profileId);
+        if (current == null) throw new IllegalArgumentException("Nhân vật không tồn tại");
+        String safe = voiceName == null ? "" : voiceName.trim();
+        if (safe.length() > 200 || safe.indexOf('\\n') >= 0 || safe.indexOf('\\r') >= 0) {
+            throw new IllegalArgumentException("ID giọng offline không hợp lệ");
+        }
+        profiles.put(profileId, new Profile(current.id, current.name, current.voice, safe));
+    }
+
+    synchronized String offlineVoiceFor(Srt.Cue cue) {
+        Profile profile = profiles.get(profileIdFor(cue));
+        return profile == null ? "" : profile.offlineVoice;
     }
 
     synchronized void assign(Srt.Cue cue, String profileId) {
@@ -99,12 +116,12 @@ final class VoiceProfiles {
 
     synchronized String serialize() throws IOException {
         Properties data = new Properties();
-        data.setProperty("version", "1");
+        data.setProperty("version", "2");
         int i = 0;
         for (Profile profile : profiles.values()) {
             data.setProperty("profile." + i + ".id", profile.id);
             data.setProperty("profile." + i + ".name", profile.name);
-            data.setProperty("profile." + i + ".voice", profile.voice);
+            data.setProperty("profile." + i + ".voice", profile.voice);\n            data.setProperty("profile." + i + ".offlineVoice", profile.offlineVoice);
             i++;
         }
         data.setProperty("profile.count", Integer.toString(i));
@@ -125,7 +142,8 @@ final class VoiceProfiles {
         Properties data = new Properties();
         try {
             data.load(new StringReader(raw));
-            if (!"1".equals(data.getProperty("version"))) throw new IOException("Phiên bản dữ liệu phân vai không hỗ trợ");
+            String version = data.getProperty("version");
+            if (!"1".equals(version) && !"2".equals(version)) throw new IOException("Phiên bản dữ liệu phân vai không hỗ trợ");
             int count = Integer.parseInt(data.getProperty("profile.count", "0"));
             if (count < 1 || count > MAX_PROFILES) throw new IOException("Số lượng nhân vật không hợp lệ");
             result.profiles.clear();
@@ -139,7 +157,8 @@ final class VoiceProfiles {
                 if (!safeVoice.matches("[a-zA-Z0-9_-]+:(north|central|south|neutral)")) {
                     throw new IOException("Cấu hình giọng đọc không hợp lệ");
                 }
-                if (result.profiles.put(id, new Profile(id, safeName, safeVoice)) != null) {
+                if (result.profiles.put(id, new Profile(id, safeName, safeVoice,
+                    "2".equals(version) ? data.getProperty("profile." + i + ".offlineVoice", "") : "")) != null) {
                     throw new IOException("ID nhân vật bị trùng");
                 }
             }
