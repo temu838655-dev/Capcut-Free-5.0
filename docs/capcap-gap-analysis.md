@@ -142,3 +142,15 @@ Không tuyên bố tương đương CapCap chỉ vì các nút chức năng đã
 **Giới hạn hiện tại:** giao diện phân vai đang ở mức gán thủ công từng cue; chưa có diarization tự động, chưa tự suy luận danh tính nhân vật từ nội dung, chưa áp dụng hồ sơ nhiều giọng cho Android offline TTS. Những phần này cần triển khai riêng và kiểm thử thực tế.
 
 **Trạng thái xác minh:** commit `04756c3` cho giao diện quản lý hồ sơ đã vượt build/lint/unit tests và Android Emulator smoke test. Các commit mở rộng phân vai sang AI MP4 và ZIP import/restore đang được GitHub Actions kiểm tra; chỉ xác nhận đạt khi workflow mới nhất hoàn tất.
+
+
+## Cập nhật Voice Studio — giọng Android offline theo từng nhân vật
+
+- Tách cấu hình giọng AI (provider voice/accent) khỏi ID giọng Android TextToSpeech; hai loại cấu hình không ghi đè lẫn nhau.
+- Hồ sơ nhân vật có thể lưu ID một giọng Việt offline đã cài trên thiết bị. Bộ chọn chỉ liệt kê giọng tiếng Việt không yêu cầu mạng và không mang feature `notInstalled`.
+- Khi xuất WAV/MP4 offline, renderer đổi giọng Android TTS theo từng cue; hồ sơ không gán giọng riêng sẽ dùng giọng offline mặc định đã chọn trong ứng dụng.
+- Nếu một ID giọng đã lưu không còn khả dụng (ví dụ người dùng đổi engine hoặc gỡ dữ liệu giọng), quá trình xuất dừng và báo chọn lại; không âm thầm thay giọng nhân vật.
+- Nâng metadata phân vai lên version 2; bộ đọc vẫn chấp nhận version 1 và coi giọng offline của các hồ sơ cũ là chưa đặt, giữ tương thích với dự án cũ và ZIP cũ.
+- Bổ sung unit tests cho lưu/đọc giọng offline, tách biệt với giọng AI, tương thích metadata version 1 và kiểm tra ID không hợp lệ.
+
+**Giới hạn cần xác minh:** danh sách giọng phụ thuộc engine và gói dữ liệu tiếng Việt trên từng máy. CI/Emulator không thể chứng minh thiết bị người dùng có đủ giọng; cần thử trên ít nhất hai engine/thiết bị Android thực tế trước khi tuyên bố chất lượng giọng hoặc khả năng tương thích rộng.
