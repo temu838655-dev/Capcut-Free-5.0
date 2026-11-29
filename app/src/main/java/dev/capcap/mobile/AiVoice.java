@@ -40,7 +40,7 @@ final class AiVoice {
  try{
  try(RandomAccessFile out=new RandomAccessFile(temp,"rw")){
  long samples=end*RATE/1000;out.writeBytes("RIFF");le(out,36+samples*2,4);out.writeBytes("WAVEfmt ");le(out,16,4);le(out,1,2);le(out,1,2);le(out,RATE,4);le(out,RATE*2,4);le(out,2,2);le(out,16,2);out.writeBytes("data");le(out,samples*2,4);out.setLength(44+samples*2);
- for(Srt.Cue c:cues){long start=c.start*RATE/1000;int capacity=(int)((c.end-c.start)*RATE/1000);if(capacity<=0)throw new IOException("Cue quá ngắn để tạo âm thanh: "+Srt.format(c.start));byte[] pcm=synthesizeToFit((text,speed)->source.synthesize(c,speed),c.text,capacity,baseSpeed);byte[] fitted=fit(pcm,capacity);out.seek(44+start*2);byte[] existing=new byte[fitted.length];out.readFully(existing);for(int i=0;i<fitted.length;i+=2){int x=(short)((existing[i]&255)|(existing[i+1]<<8));int y=(short)((fitted[i]&255)|(fitted[i+1]<<8));int mixed=Math.max(-32768,Math.min(32767,x+y));fitted[i]=(byte)mixed;fitted[i+1]=(byte)(mixed>>8);}out.seek(44+start*2);out.write(fitted);}
+ for(Srt.Cue c:cues){long start=c.start*RATE/1000;int capacity=(int)((c.end-c.start)*RATE/1000);if(capacity<=0)throw new IOException("Cue quá ngắn để tạo âm thanh: "+Srt.format(c.start));byte[] pcm=synthesizeToFit((text,speed)->source.synthesize(c,speed),c.text,capacity,baseSpeed);byte[] fitted=fit(pcm,capacity);out.seek(44+start*2);byte[] existing=new byte[fitted.length];out.readFully(existing);for(int i=0;i<fitted.length;i+=2){int x=(short)((existing[i]&255)|(existing[i+1]<<8));int y=(short)((fitted[i]&255)|(fitted[i+1]<<8));int mixed=mixSample(x,y);fitted[i]=(byte)mixed;fitted[i+1]=(byte)(mixed>>8);}out.seek(44+start*2);out.write(fitted);}
  }
  try(InputStream in=new FileInputStream(temp);OutputStream out=context.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Không mở được tệp xuất");byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
  }finally{if(!temp.delete())temp.deleteOnExit();}
@@ -57,6 +57,12 @@ final class AiVoice {
  return pcm;
  }
  static void validatePcm(byte[] pcm)throws IOException{if(pcm==null||pcm.length==0||(pcm.length&1)!=0)throw new IOException("TTS trả về dữ liệu PCM không hợp lệ");}
+ static int mixSample(int first,int second){
+  long sum=(long)first+second;long magnitude=Math.abs(sum);long threshold=24576L;long headroom=8191L;
+  if(magnitude<=threshold)return (int)sum;
+  long compressed=threshold+(headroom*(magnitude-threshold))/(magnitude-threshold+headroom);
+  int limited=(int)Math.min(32767L,compressed);return sum<0?-limited:limited;
+ }
  static byte[] fit(byte[] pcm,int capacity)throws IOException{
  validatePcm(pcm);
  if(capacity<=0)throw new IOException("Thời lượng phụ đề không hợp lệ");
