@@ -223,9 +223,11 @@ public class MainActivity extends Activity {
  File autoDubFile;android.net.Uri autoDubSource;java.util.List<Srt.Cue> autoDubCues;
  void autoExportVideo(android.net.Uri source,String token,String selectedVoice,java.util.List<Srt.Cue> list){
  if(autoDubFile!=null||activeMix!=null){Toast.makeText(this,"Đang có tác vụ xuất video",Toast.LENGTH_LONG).show();return;}
+ final VoiceProfiles profileSnapshot;
+ try{profileSnapshot=VoiceProfiles.deserialize(voiceProfiles.serialize());}catch(Exception e){Toast.makeText(this,"Không đọc được cấu hình phân vai: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
  try{autoDubFile=File.createTempFile("auto-dub-",".wav",getCacheDir());}catch(IOException e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();return;}
  final File file=autoDubFile;autoDubSource=source;autoDubCues=list;
- new Thread(()->{try{AiVoice.render(this,android.net.Uri.fromFile(file),token,selectedVoice,list,voiceSpeed());runOnUiThread(()->{if(isDestroyed()){clearAutoDub();return;}Intent output=new Intent(Intent.ACTION_CREATE_DOCUMENT);output.setType("video/mp4");output.addCategory(Intent.CATEGORY_OPENABLE);output.putExtra(Intent.EXTRA_TITLE,"dubbed.mp4");startActivityForResult(output,17);});}catch(Exception e){runOnUiThread(()->{clearAutoDub();if(!isDestroyed())Toast.makeText(this,"Lồng tiếng thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
+ new Thread(()->{try{AiVoice.renderWithProfiles(this,android.net.Uri.fromFile(file),list,profileSnapshot,(text,rate,profileVoice)->AiVoice.speech(token,profileVoice,text,rate),voiceSpeed());runOnUiThread(()->{if(isDestroyed()){clearAutoDub();return;}Intent output=new Intent(Intent.ACTION_CREATE_DOCUMENT);output.setType("video/mp4");output.addCategory(Intent.CATEGORY_OPENABLE);output.putExtra(Intent.EXTRA_TITLE,"dubbed.mp4");startActivityForResult(output,17);});}catch(Exception e){runOnUiThread(()->{clearAutoDub();if(!isDestroyed())Toast.makeText(this,"Lồng tiếng thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
  }
  void clearAutoDub(){if(autoDubFile!=null)autoDubFile.delete();autoDubFile=null;autoDubSource=null;autoDubCues=null;}
  void finishAutoExport(android.net.Uri target){
@@ -263,7 +265,7 @@ public class MainActivity extends Activity {
  void exportProject(android.net.Uri target){
  final android.net.Uri source=selectedVideo;final String srt=subtitles.getText().toString();if(source==null)return;
  Toast.makeText(this,"Đang đóng gói dự án...",Toast.LENGTH_LONG).show();
- new Thread(()->{try{ProjectBundle.write(this,source,target,srt);runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã lưu gói dự án ZIP",Toast.LENGTH_LONG).show();});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Xuất gói thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
+ new Thread(()->{try{ProjectBundle.write(this,source,target,srt,voiceProfiles.serialize());runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã lưu gói dự án ZIP",Toast.LENGTH_LONG).show();});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Xuất gói thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
  }
  void exportMux(android.net.Uri target){
  final android.net.Uri source=muxVideo,audio=muxAudio;muxVideo=null;muxAudio=null;if(source==null||audio==null)return;
