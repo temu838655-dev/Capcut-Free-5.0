@@ -1,0 +1,72 @@
+package dev.capcap.mobile;
+
+import org.junit.Test;
+import java.io.IOException;
+import java.util.List;
+import static org.junit.Assert.*;
+
+public class VoiceProfilesTest {
+    private Srt.Cue cue(long start, long end, String text) {
+        return new Srt.Cue(start, end, text);
+    }
+
+    @Test public void assignsDifferentVoicesToDifferentCues() {
+        VoiceProfiles profiles = new VoiceProfiles();
+        profiles.addOrUpdate("hero", "Nhân vật chính", "nova:south");
+        Srt.Cue first = cue(0, 1500, "Xin chào");
+        Srt.Cue second = cue(1500, 3000, "Tạm biệt");
+        profiles.assign(first, "hero");
+        assertEquals("nova:south", profiles.voiceFor(first));
+        assertEquals("Nhân vật chính", profiles.nameFor(first));
+        assertEquals("onyx:north", profiles.voiceFor(second));
+    }
+
+    @Test public void assignmentsSurviveSerializationAndCueReordering() throws Exception {
+        VoiceProfiles profiles = new VoiceProfiles();
+        profiles.addOrUpdate("friend", "Bạn", "coral:central");
+        Srt.Cue assigned = cue(2000, 3500, "Tôi đến đây");
+        profiles.assign(assigned, "friend");
+
+        VoiceProfiles restored = VoiceProfiles.deserialize(profiles.serialize());
+        assertEquals("friend", restored.profileIdFor(assigned));
+        assertEquals("coral:central", restored.voiceFor(assigned));
+        assertEquals("onyx:north", restored.voiceFor(cue(0, 1000, "Câu khác")));
+    }
+
+    @Test public void removingSpeakerMovesAssignmentsToDefault() {
+        VoiceProfiles profiles = new VoiceProfiles();
+        profiles.addOrUpdate("guest", "Khách", "shimmer:neutral");
+        Srt.Cue line = cue(0, 1000, "Xin chào");
+        profiles.assign(line, "guest");
+        profiles.remove("guest");
+        assertEquals(VoiceProfiles.DEFAULT_ID, profiles.profileIdFor(line));
+        assertEquals("onyx:north", profiles.voiceFor(line));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void cannotAssignUnknownSpeaker() {
+        new VoiceProfiles().assign(cue(0, 1000, "Xin chào"), "missing");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void cannotRemoveDefaultSpeaker() {
+        new VoiceProfiles().remove(VoiceProfiles.DEFAULT_ID);
+    }
+
+    @Test(expected = IOException.class)
+    public void rejectsUnsupportedStoredVersion() throws Exception {
+        VoiceProfiles.deserialize("version=99\n");
+    }
+
+    @Test public void exposesImmutableProfileSnapshot() {
+        VoiceProfiles profiles = new VoiceProfiles();
+        List<VoiceProfiles.Profile> all = profiles.all();
+        assertEquals(1, all.size());
+        try {
+            all.clear();
+            fail("Profile snapshot must be immutable");
+        } catch (UnsupportedOperationException expected) {
+            // Expected.
+        }
+    }
+}
