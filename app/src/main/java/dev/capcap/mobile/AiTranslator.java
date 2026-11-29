@@ -160,10 +160,10 @@ final class AiTranslator {
         for (int i = 0; i < source.size(); i++) {
             Srt.Cue cue = source.get(i);
             String text = i < translated.size() ? translated.get(i) : cue.text;
-            result.append(i + 1).append('\\n')
+            result.append(i + 1).append('\n')
                     .append(Srt.format(cue.start)).append(" --> ")
-                    .append(Srt.format(cue.end)).append('\\n')
-                    .append(text).append("\\n\\n");
+                    .append(Srt.format(cue.end)).append('\n')
+                    .append(text).append("\n\n");
         }
         return result.toString();
     }
