@@ -60,6 +60,32 @@ public class VoiceProfilesTest {
         assertEquals("ash:central", used.get(1));
     }
 
+    @Test public void offlineVoiceIsIndependentAndSurvivesSerialization() throws Exception {
+        VoiceProfiles profiles = new VoiceProfiles();
+        profiles.addOrUpdate("hero", "Nhân vật chính", "nova:south");
+        profiles.setOfflineVoice("hero", "local-vietnamese-voice");
+        Srt.Cue line = cue(0, 1200, "Xin chào");
+        profiles.assign(line, "hero");
+        VoiceProfiles restored = VoiceProfiles.deserialize(profiles.serialize());
+        assertEquals("nova:south", restored.voiceFor(line));
+        assertEquals("local-vietnamese-voice", restored.offlineVoiceFor(line));
+        assertEquals("", restored.offlineVoiceFor(cue(1200, 2400, "Câu dẫn")));
+    }
+
+    @Test public void versionOneMetadataLoadsWithEmptyOfflineVoice() throws Exception {
+        String old = "version=1\\nprofile.count=1\\nprofile.0.id=narrator\\n"
+                + "profile.0.name=Narrator\\nprofile.0.voice=onyx:north\\n";
+        VoiceProfiles restored = VoiceProfiles.deserialize(old);
+        Srt.Cue line = cue(0, 1000, "Hello");
+        assertEquals("onyx:north", restored.voiceFor(line));
+        assertEquals("", restored.offlineVoiceFor(line));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsInvalidOfflineVoiceId() {
+        new VoiceProfiles().setOfflineVoice(VoiceProfiles.DEFAULT_ID, "bad\\nvoice");
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void cannotAssignUnknownSpeaker() {
         new VoiceProfiles().assign(cue(0, 1000, "Xin chào"), "missing");
