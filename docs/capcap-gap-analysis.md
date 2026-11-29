@@ -51,7 +51,7 @@ Trạng thái trong tài liệu này dựa trên mã nguồn đã đọc. “Có
 
 ## Voice Studio: tốc độ đọc và căn thời lượng
 
-- Bổ sung thanh chỉnh tốc độ đọc 0,75x–1,25x theo bước 0,025x; tốc độ được lưu trong tuỳ chọn ứng dụng và dùng cho nghe thử, xuất WAV AI, xuất WAV offline và luồng lồng tiếng tự động.
+- Bổ sung thanh chỉnh tốc độ đọc 0,75x–1,25x theo bước 0,025x; tốc độ được lưu trong tuỳ chọn ứng dụng, có màn hình điều chỉnh độc lập cho người dùng TTS offline và dùng cho nghe thử, đọc trực tiếp, xuất WAV AI, xuất WAV offline và luồng lồng tiếng tự động.
 - Khi cue vượt thời lượng, engine thử tăng tốc tổng hợp theo tỷ lệ cần thiết, tối đa 2,0x và tối đa 3 lần thử bổ sung.
 - Không còn nội suy co ngắn PCM để ép vừa cue vì thao tác đó làm thay đổi cao độ. Nếu vẫn không vừa, quá trình xuất báo lỗi để người dùng kéo dài cue hoặc rút gọn lời thoại.
 - Bổ sung kiểm thử logic cho tốc độ cơ sở, retry tăng tốc, PCM lỗi và cue không thể căn vừa.
