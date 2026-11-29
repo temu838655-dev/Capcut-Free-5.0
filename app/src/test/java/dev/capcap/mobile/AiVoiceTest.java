@@ -24,6 +24,11 @@ public class AiVoiceTest {
   assertEquals(1.0,speeds.get(0),0.0001);
   assertTrue(speeds.get(1)>1.0);
  }
+ @Test public void honorsSelectedBaseSpeed()throws Exception{
+  List<Double> speeds=new ArrayList<>();
+  AiVoice.synthesizeToFit((text,speed)->{speeds.add(speed);return new byte[80];},"Xin chào",100,1.2);
+  assertEquals(1,speeds.size());assertEquals(1.2,speeds.get(0),0.0001);
+ }
  @Test(expected=IOException.class) public void rejectsCueThatStillDoesNotFitAfterRetries()throws Exception{
   AiVoice.synthesizeToFit((text,speed)->new byte[300],"Câu quá dài",100);
  }
