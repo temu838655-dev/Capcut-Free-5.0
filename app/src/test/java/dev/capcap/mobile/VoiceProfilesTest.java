@@ -43,6 +43,23 @@ public class VoiceProfilesTest {
         assertEquals("onyx:north", profiles.voiceFor(line));
     }
 
+    @Test public void synthesisSelectsVoiceForEachCue() throws Exception {
+        VoiceProfiles profiles = new VoiceProfiles();
+        profiles.addOrUpdate("villain", "Phản diện", "ash:central");
+        Srt.Cue narrator = cue(0, 1000, "Mở đầu");
+        Srt.Cue villain = cue(1000, 2000, "Ta sẽ trở lại");
+        profiles.assign(villain, "villain");
+        java.util.List<String> used = new java.util.ArrayList<>();
+        AiVoice.SpeakerSpeechSource source = (text, speed, voice) -> {
+            used.add(voice);
+            return new byte[80];
+        };
+        AiVoice.synthesizeCueToFit(source, profiles, narrator, 1.0);
+        AiVoice.synthesizeCueToFit(source, profiles, villain, 1.0);
+        assertEquals("onyx:north", used.get(0));
+        assertEquals("ash:central", used.get(1));
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void cannotAssignUnknownSpeaker() {
         new VoiceProfiles().assign(cue(0, 1000, "Xin chào"), "missing");
