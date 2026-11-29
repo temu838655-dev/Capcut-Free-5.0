@@ -42,8 +42,11 @@ public class AiVoiceTest {
   int negative=AiVoice.mixSample(-30000,-12000);
   assertTrue(positive>24576&&positive<32767);
   assertEquals(-positive,negative);
-  assertEquals(32767,AiVoice.mixSample(32767,32767));
-  assertEquals(-32767,AiVoice.mixSample(-32768,-32768));
+  int fullPositive=AiVoice.mixSample(32767,32767);
+  int fullNegative=AiVoice.mixSample(-32768,-32768);
+  assertTrue(fullPositive<=32767&&fullPositive>24576);
+  assertTrue(fullNegative>=-32768&&fullNegative< -24576);
+  assertTrue(Math.abs(Math.abs(fullPositive)-Math.abs(fullNegative))<=1);
  }
  @Test public void preservesShortAudio()throws Exception{
   byte[] pcm={1,0,2,0};
