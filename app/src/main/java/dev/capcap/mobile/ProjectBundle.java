@@ -16,6 +16,7 @@ final class ProjectBundle {
  static void write(Context c,Uri source,Uri target,String srt)throws IOException{write(c,source,target,srt,new VoiceProfiles().serialize());}
  static void write(Context c,Uri source,Uri target,String srt,String voiceProfiles)throws IOException{
   if(source==null||target==null||source.equals(target))throw new IOException("Tệp video nguồn và ZIP đích không hợp lệ");
+  if(srt==null||voiceProfiles==null)throw new IOException("Thiếu phụ đề hoặc metadata phân vai");
   byte[] subtitleBytes=srt.getBytes(StandardCharsets.UTF_8);
   if(subtitleBytes.length>MAX_SUBTITLE_BYTES)throw new IOException("Phụ đề vượt giới hạn 1,5 MB");
   Srt.parse(srt);String profileData=VoiceProfiles.deserialize(voiceProfiles).serialize();
@@ -26,7 +27,7 @@ final class ProjectBundle {
   try(InputStream in=c.getContentResolver().openInputStream(source);OutputStream out=c.getContentResolver().openOutputStream(target,"wt")){
    if(in==null||out==null)throw new IOException("Không mở được tệp");
    try(ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(out))){
-    zip.setLevel(0);zip.putNextEntry(new ZipEntry(video));copyLimited(in,zip,MAX_VIDEO_BYTES,"Video vượt giới hạn 4 GB");zip.closeEntry();
+    zip.setLevel(0);zip.putNextEntry(new ZipEntry(video));long videoBytes=copyLimited(in,zip,MAX_VIDEO_BYTES,"Video vượt giới hạn 4 GB");zip.closeEntry();if(videoBytes==0)throw new IOException("Video nguồn bị rỗng");
     zip.setLevel(6);entry(zip,"subtitles.srt",srt);entry(zip,"voice-profiles.properties",profileData);
     entry(zip,"README.txt","CapCap Android project exchange bundle\\nExtract the ZIP, then import "+video+" and subtitles.srt into your video editor.\\nvoice-profiles.properties stores CapCap speaker and voice assignments as companion metadata.\\nThis is not a native CapCut draft.\\n");
    }
@@ -81,9 +82,10 @@ final class ProjectBundle {
  private static byte[] readLimited(InputStream in,int limit,String message)throws IOException{
   ByteArrayOutputStream out=new ByteArrayOutputStream();copyLimited(in,out,limit,message);return out.toByteArray();
  }
- static void copyLimited(InputStream in,OutputStream out,long limit,String message)throws IOException{
+ static long copyLimited(InputStream in,OutputStream out,long limit,String message)throws IOException{
   byte[] buffer=new byte[65536];long total=0;int count;
-  while((count=in.read(buffer))!=-1){total+=count;if(total>limit)throw new IOException(message);out.write(buffer,0,count);}
+  while((count=in.read(buffer))!=-1){if(count>limit-total)throw new IOException(message);total+=count;out.write(buffer,0,count);}
+  return total;
  }
  static void entry(ZipOutputStream zip,String name,String value)throws IOException{zip.putNextEntry(new ZipEntry(name));zip.write(value.getBytes(StandardCharsets.UTF_8));zip.closeEntry();}
 }
