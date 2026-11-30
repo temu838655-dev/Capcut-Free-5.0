@@ -316,11 +316,12 @@ public class MainActivity extends Activity {
   }catch(Exception e){if(imported!=null)imported.video.delete();final String message=e.getMessage()==null?"Tệp ZIP không hợp lệ":e.getMessage();runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Nhập dự án thất bại: "+message,Toast.LENGTH_LONG).show();});}}).start();
  }
  void exportProject(android.net.Uri target){
- final android.net.Uri source=selectedVideo;final String srt=subtitles.getText().toString();if(source==null)return;
+ final android.net.Uri source=selectedVideo;final String srt=subtitles.getText().toString();
+ if(source==null){try{android.provider.DocumentsContract.deleteDocument(getContentResolver(),target);}catch(Exception ignored){}return;}
  final String profiles;
- try{profiles=voiceProfiles.serialize();}catch(Exception e){Toast.makeText(this,"Không thể đóng gói phân vai: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
+ try{profiles=voiceProfiles.serialize();}catch(Exception e){try{android.provider.DocumentsContract.deleteDocument(getContentResolver(),target);}catch(Exception ignored){}Toast.makeText(this,"Không thể đóng gói phân vai: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
  Toast.makeText(this,"Đang đóng gói dự án...",Toast.LENGTH_LONG).show();
- new Thread(()->{try{ProjectBundle.write(getApplicationContext(),source,target,srt,profiles);runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã lưu gói dự án ZIP",Toast.LENGTH_LONG).show();});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Xuất gói thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
+ new Thread(()->{try{ProjectBundle.write(getApplicationContext(),source,target,srt,profiles);runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã lưu gói dự án ZIP",Toast.LENGTH_LONG).show();});}catch(Exception e){try{android.provider.DocumentsContract.deleteDocument(getApplicationContext().getContentResolver(),target);}catch(Exception ignored){}runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Xuất gói thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
  }
  void exportMux(android.net.Uri target){
  final android.net.Uri source=muxVideo,audio=muxAudio;muxVideo=null;muxAudio=null;if(source==null||audio==null)return;
