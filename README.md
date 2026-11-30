@@ -21,7 +21,7 @@ An independent Android video subtitle and dubbing workspace inspired by the work
 - OpenAI TTS and Android-installed offline Vietnamese TTS voices, with a selectable 0.75x–1.25x reading-speed control in Voice Studio.
 - Manual multi-character voice profiles for AI WAV/MP4 and Android offline TTS WAV/MP4: each speaker has independent cloud-AI voice and optional installed Vietnamese offline TTS voice; the offline renderer switches Android TTS voices per cue without modifying SRT/VTT/ASS text. Older version-1 profile metadata remains readable and defaults to the selected device-wide offline voice.
 - Voice export retries a too-long cue at a bounded higher synthesis speed; it rejects audio that still cannot fit instead of silently resampling it and changing pitch.
-- WAV voice rendering, audio extraction, audio replacement/mixing, and MP4 export using Android media APIs.
+- WAV voice rendering, audio extraction, audio replacement/mixing, and MP4 export using Android media APIs. The direct audio-replacement/remux path currently requires an AAC audio track; app-generated PCM WAV is encoded to AAC first. Other audio codecs and video codecs unsupported by the device's Android `MediaMuxer` must be transcoded before they can use this path.
 - Local named projects and ZIP project bundles; named projects record a schema version, save time, subtitle count, video URI, subtitle data, and serialized speaker profiles/assignments. ZIP bundles also include `voice-profiles.properties` as companion metadata, and can be imported in-app to restore the video, subtitles, and speaker assignments. Restore validates subtitle content and handles expired video-file permissions without discarding the subtitles.
 
 ## Current limitations
