@@ -19,6 +19,17 @@ public class MediaTimelineTest {
   assertEquals(1_250_000L,timeline.toMuxTimeUs(2_250_000L));
   assertEquals(4_000_000L,timeline.audioDurationUs);
  }
+ @Test public void choosesEarlierSampleToKeepMuxOrder(){
+  MediaTimeline timeline=MediaTimeline.forReplacement(1_000_000L,1_000_000L,5_000_000L);
+  assertEquals(1,timeline.nextTrack(2_000_000L,1_500_000L));
+  assertEquals(0,timeline.nextTrack(1_750_000L,2_000_000L));
+  assertEquals(0,timeline.nextTrack(2_000_000L,2_000_000L));
+ }
+ @Test public void stopsTracksAtVideoEnd(){
+  MediaTimeline timeline=MediaTimeline.forReplacement(1_000_000L,1_000_000L,2_000_000L);
+  assertEquals(1,timeline.nextTrack(3_000_000L,2_999_999L));
+  assertEquals(-1,timeline.nextTrack(3_000_000L,3_000_000L));
+ }
  @Test public void rejectsInvalidTimestampsAndDuration(){
   assertInvalid(-1,0,1);
   assertInvalid(0,-1,1);
