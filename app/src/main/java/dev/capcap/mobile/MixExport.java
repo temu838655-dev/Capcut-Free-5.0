@@ -95,7 +95,7 @@ final class MixExport {
   }
   try{if(transformer!=null)transformer.cancel();}finally{finish(null);}
  }
- void finish(String error){
+ synchronized void finish(String error){
   if(finished)return;
   finished=true;handler.removeCallbacks(poll);
   Thread worker=copyThread;if(worker!=null&&worker!=Thread.currentThread()&&canceled)worker.interrupt();
