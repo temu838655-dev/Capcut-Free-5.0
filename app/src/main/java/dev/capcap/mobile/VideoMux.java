@@ -21,7 +21,7 @@ final class VideoMux {
  try{timeline=MediaTimeline.forReplacement(ve.getSampleTime(),ae.getSampleTime(),duration);}
  catch(IllegalArgumentException e){throw new IOException("Mốc thời gian video hoặc âm thanh không hợp lệ",e);}
  mux.start();
- copy(ve,mux,vt,Long.MAX_VALUE,timeline);copy(ae,mux,at,timeline.audioDurationUs,timeline);mux.stop();mux.release();mux=null;
+ copy(ve,mux,vt,timeline.audioDurationUs,timeline);copy(ae,mux,at,timeline.audioDurationUs,timeline);mux.stop();mux.release();mux=null;
  if(!temp.isFile()||temp.length()==0)throw new IOException("Video sau khi trộn bị rỗng");
  try(InputStream in=new FileInputStream(temp);OutputStream out=context.getContentResolver().openOutputStream(target,"wt")){
   if(out==null)throw new IOException("Không mở được tệp xuất");
