@@ -42,7 +42,7 @@ The repository includes an Android GitHub Actions workflow that runs:
 gradle :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
 ```
 
-It then runs a basic Android Emulator smoke test. A development APK is uploaded as a workflow artifact. A preview release can be requested through the workflow's `publish_preview` input after the build and smoke jobs pass.
+It then runs a basic Android Emulator smoke test. Architecture-specific development APKs (ARMv7, ARM64, x86, and x86_64) are uploaded as workflow artifacts; install the APK matching the device CPU architecture. A preview release can be requested through the workflow's `publish_preview` input after the build and smoke jobs pass; it attaches each architecture-specific APK and a SHA-256 checksum manifest.
 
 ## API key handling
 
