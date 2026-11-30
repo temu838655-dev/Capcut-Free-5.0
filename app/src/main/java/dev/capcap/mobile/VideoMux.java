@@ -20,8 +20,11 @@ final class VideoMux {
  long videoFirst=ve.getSampleTime(),audioFirst=ae.getSampleTime();
  if(videoFirst<0||audioFirst<0)throw new IOException("Track video hoặc âm thanh rỗng");
  long timelineOrigin=Math.min(videoFirst,audioFirst);
+ long videoEnd;
+ try{videoEnd=Math.addExact(videoFirst,duration);}catch(ArithmeticException e){throw new IOException("Thời lượng video vượt giới hạn",e);}
+ long timelineDuration=videoEnd-timelineOrigin;
  mux.start();
- copy(ve,mux,vt,Long.MAX_VALUE,timelineOrigin);copy(ae,mux,at,duration,timelineOrigin);mux.stop();mux.release();mux=null;
+ copy(ve,mux,vt,Long.MAX_VALUE,timelineOrigin);copy(ae,mux,at,timelineDuration,timelineOrigin);mux.stop();mux.release();mux=null;
  if(!temp.isFile()||temp.length()==0)throw new IOException("Video sau khi trộn bị rỗng");
  try(InputStream in=new FileInputStream(temp);OutputStream out=context.getContentResolver().openOutputStream(target,"wt")){
   if(out==null)throw new IOException("Không mở được tệp xuất");
