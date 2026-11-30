@@ -15,17 +15,25 @@ final class ProjectBundle {
  }
  static void write(Context c,Uri source,Uri target,String srt)throws IOException{write(c,source,target,srt,new VoiceProfiles().serialize());}
  static void write(Context c,Uri source,Uri target,String srt,String voiceProfiles)throws IOException{
+  if(source==null||target==null||source.equals(target))throw new IOException("Tệp video nguồn và ZIP đích không hợp lệ");
+  byte[] subtitleBytes=srt.getBytes(StandardCharsets.UTF_8);
+  if(subtitleBytes.length>MAX_SUBTITLE_BYTES)throw new IOException("Phụ đề vượt giới hạn 1,5 MB");
   Srt.parse(srt);String profileData=VoiceProfiles.deserialize(voiceProfiles).serialize();
+  if(profileData.getBytes(StandardCharsets.UTF_8).length>MAX_PROFILE_BYTES)throw new IOException("Metadata phân vai vượt giới hạn 2 MB");
   String mime=c.getContentResolver().getType(source);String extension=mime==null?null:android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
   if(extension==null||!extension.matches("[a-zA-Z0-9]{1,10}"))extension="bin";
-  String video="video."+extension;
+  String video="video."+extension;boolean success=false;
   try(InputStream in=c.getContentResolver().openInputStream(source);OutputStream out=c.getContentResolver().openOutputStream(target,"wt")){
    if(in==null||out==null)throw new IOException("Không mở được tệp");
    try(ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(out))){
-    zip.setLevel(0);zip.putNextEntry(new ZipEntry(video));byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)zip.write(buf,0,n);zip.closeEntry();
+    zip.setLevel(0);zip.putNextEntry(new ZipEntry(video));copyLimited(in,zip,MAX_VIDEO_BYTES,"Video vượt giới hạn 4 GB");zip.closeEntry();
     zip.setLevel(6);entry(zip,"subtitles.srt",srt);entry(zip,"voice-profiles.properties",profileData);
-    entry(zip,"README.txt","CapCap Android project exchange bundle\nExtract the ZIP, then import "+video+" and subtitles.srt into your video editor.\nvoice-profiles.properties stores CapCap speaker and voice assignments as companion metadata.\nThis is not a native CapCut draft.\n");
+    entry(zip,"README.txt","CapCap Android project exchange bundle\\nExtract the ZIP, then import "+video+" and subtitles.srt into your video editor.\\nvoice-profiles.properties stores CapCap speaker and voice assignments as companion metadata.\\nThis is not a native CapCut draft.\\n");
    }
+  }catch(IOException|RuntimeException e){
+   try{android.provider.DocumentsContract.deleteDocument(c.getContentResolver(),target);}catch(Exception ignored){}
+   if(e instanceof IOException)throw(IOException)e;
+   throw new IOException("Không thể đóng gói dự án",e);
   }
  }
  static Imported read(Context context,Uri source)throws IOException{
