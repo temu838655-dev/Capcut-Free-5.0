@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-adb install -r app-debug.apk
+adb install -r app-x86_64-debug.apk
 adb logcat -c
 adb shell am start -W -n dev.capcap.mobile/.MainActivity
 sleep 8
