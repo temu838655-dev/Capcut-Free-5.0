@@ -26,7 +26,7 @@ final class MixExport {
  File temp;
  Transformer transformer;
  ProgressDialog dialog;
- volatile boolean canceled,copying,finished;
+ volatile boolean canceled,copying,finished,targetTouched;
  volatile Thread copyThread;
  final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  final Runnable poll=new Runnable(){public void run(){
@@ -74,6 +74,7 @@ final class MixExport {
   String error=null;
   try(InputStream in=new FileInputStream(temp);OutputStream out=appContext.getContentResolver().openOutputStream(target,"wt")){
    if(out==null)throw new IOException("Không mở được tệp xuất");
+   targetTouched=true;
    byte[] b=new byte[65536];int n;
    while((n=in.read(b))!=-1){
     if(canceled||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Đã hủy thao tác lưu");
@@ -99,7 +100,7 @@ final class MixExport {
   if(finished)return;
   finished=true;handler.removeCallbacks(poll);
   Thread worker=copyThread;if(worker!=null&&worker!=Thread.currentThread()&&canceled)worker.interrupt();
-  if(canceled||error!=null)try{android.provider.DocumentsContract.deleteDocument(appContext.getContentResolver(),target);}catch(Exception ignored){}
+  if(targetTouched&&(canceled||error!=null))try{android.provider.DocumentsContract.deleteDocument(appContext.getContentResolver(),target);}catch(Exception ignored){}
   if(temp!=null&&!temp.delete())temp.deleteOnExit();
   if(!activity.isFinishing()&&!activity.isDestroyed()){
    if(dialog!=null&&dialog.isShowing())dialog.dismiss();
