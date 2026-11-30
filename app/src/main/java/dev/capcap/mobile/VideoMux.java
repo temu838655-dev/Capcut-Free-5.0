@@ -7,7 +7,7 @@ import java.nio.ByteBuffer;
 final class VideoMux {
  static void replaceAudio(Context context,Uri video,Uri audio,Uri target)throws Exception{
  if(target.equals(video)||target.equals(audio))throw new IOException("Tệp xuất không được trùng tệp nguồn");
- File temp=File.createTempFile("video-",".mp4",context.getCacheDir());MediaExtractor ve=new MediaExtractor(),ae=new MediaExtractor();MediaMuxer mux=null;boolean success=false;
+ File temp=File.createTempFile("video-",".mp4",context.getCacheDir());MediaExtractor ve=new MediaExtractor(),ae=new MediaExtractor();MediaMuxer mux=null;boolean success=false,targetTouched=false;
  try{
  ve.setDataSource(context,video,null);ae.setDataSource(context,audio,null);
  MediaFormat vf=select(ve,"video/"),af=select(ae,"audio/mp4a-latm");
@@ -23,6 +23,7 @@ final class VideoMux {
  mux.start();
  copy(ve,mux,vt,timeline.audioDurationUs,timeline);copy(ae,mux,at,timeline.audioDurationUs,timeline);mux.stop();mux.release();mux=null;
  if(!temp.isFile()||temp.length()==0)throw new IOException("Video sau khi trộn bị rỗng");
+ targetTouched=true;
  try(InputStream in=new FileInputStream(temp);OutputStream out=context.getContentResolver().openOutputStream(target,"wt")){
   if(out==null)throw new IOException("Không mở được tệp xuất");
   byte[] b=new byte[65536];int n;long copied=0;
@@ -35,7 +36,7 @@ final class VideoMux {
    try{ae.release();}finally{
     try{if(mux!=null)mux.release();}finally{
      if(!temp.delete())android.util.Log.w("VideoMux","Không xóa được tệp tạm: "+temp.getName());
-     if(!success)try{android.provider.DocumentsContract.deleteDocument(context.getContentResolver(),target);}catch(Exception ignored){}
+     if(!success&&targetTouched)try{android.provider.DocumentsContract.deleteDocument(context.getContentResolver(),target);}catch(Exception ignored){}
     }
    }
   }
