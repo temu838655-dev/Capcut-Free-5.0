@@ -21,7 +21,7 @@ final class VideoMux {
  try{timeline=MediaTimeline.forReplacement(ve.getSampleTime(),ae.getSampleTime(),duration);}
  catch(IllegalArgumentException e){throw new IOException("Mốc thời gian video hoặc âm thanh không hợp lệ",e);}
  mux.start();
- copy(ve,mux,vt,timeline.audioDurationUs,timeline);copy(ae,mux,at,timeline.audioDurationUs,timeline);mux.stop();mux.release();mux=null;
+ copyInterleaved(ve,ae,mux,vt,at,timeline);mux.stop();mux.release();mux=null;
  if(!temp.isFile()||temp.length()==0)throw new IOException("Video sau khi trộn bị rỗng");
  try(InputStream in=new FileInputStream(temp);OutputStream out=context.getContentResolver().openOutputStream(target,"wt")){
   if(out==null)throw new IOException("Không mở được tệp xuất");
@@ -46,9 +46,39 @@ final class VideoMux {
  for(int i=0;i<e.getTrackCount();i++){MediaFormat f=e.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);if(mime!=null&&mime.startsWith(prefix)){e.selectTrack(i);return f;}}
  throw new IOException("Không tìm thấy track "+prefix+" (âm thanh cần AAC)");
  }
- static void copy(MediaExtractor e,MediaMuxer m,int track,long limit,MediaTimeline timeline)throws IOException{
- ByteBuffer buffer=ByteBuffer.allocateDirect(16*1024*1024);MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();int written=0;
- while(e.getSampleTime()>=0){long time;try{time=timeline.toMuxTimeUs(e.getSampleTime());}catch(IllegalArgumentException ex){throw new IOException("Mốc thời gian track không hợp lệ",ex);}if(time>=limit)break;if(android.os.Build.VERSION.SDK_INT>=28){long sampleSize=e.getSampleSize();if(sampleSize>64L*1024*1024)throw new IOException("Khung dữ liệu vượt 64 MB");if(sampleSize>buffer.capacity())buffer=ByteBuffer.allocateDirect((int)sampleSize);}buffer.clear();int size=e.readSampleData(buffer,0);if(size<0)throw new IOException("Không đọc được khung dữ liệu");if(size==0)throw new IOException("Khung dữ liệu rỗng");if(size>buffer.capacity())throw new IOException("Khung dữ liệu quá lớn");int flags=e.getSampleFlags();if(android.os.Build.VERSION.SDK_INT>=26&&(flags&MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME)!=0)throw new IOException("Không hỗ trợ khung dữ liệu phân mảnh");if((flags&MediaExtractor.SAMPLE_FLAG_ENCRYPTED)!=0)throw new IOException("Không hỗ trợ nội dung mã hóa");info.set(0,size,time,(flags&MediaExtractor.SAMPLE_FLAG_SYNC)!=0?MediaCodec.BUFFER_FLAG_KEY_FRAME:0);buffer.position(0);buffer.limit(size);m.writeSampleData(track,buffer,info);written++;e.advance();}
- if(written==0)throw new IOException("Track không có dữ liệu trong khoảng xuất");
+ static void copyInterleaved(MediaExtractor video,MediaExtractor audio,MediaMuxer mux,int videoTrack,int audioTrack,MediaTimeline timeline)throws IOException{
+  ByteBuffer buffer=ByteBuffer.allocateDirect(16*1024*1024);
+  MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
+  int videoWritten=0,audioWritten=0;
+  while(true){
+   int next=timeline.nextTrack(video.getSampleTime(),audio.getSampleTime());
+   if(next<0)break;
+   MediaExtractor source=next==0?video:audio;
+   int target=next==0?videoTrack:audioTrack;
+   long sourceTime=source.getSampleTime();
+   long muxTime;
+   try{muxTime=timeline.toMuxTimeUs(sourceTime);}
+   catch(IllegalArgumentException ex){throw new IOException("Mốc thời gian track không hợp lệ",ex);}
+   if(android.os.Build.VERSION.SDK_INT>=28){
+    long sampleSize=source.getSampleSize();
+    if(sampleSize>64L*1024*1024)throw new IOException("Khung dữ liệu vượt 64 MB");
+    if(sampleSize>buffer.capacity())buffer=ByteBuffer.allocateDirect((int)sampleSize);
+   }
+   buffer.clear();
+   int size=source.readSampleData(buffer,0);
+   if(size<0)throw new IOException("Không đọc được khung dữ liệu");
+   if(size==0)throw new IOException("Khung dữ liệu rỗng");
+   if(size>buffer.capacity())throw new IOException("Khung dữ liệu quá lớn");
+   int flags=source.getSampleFlags();
+   if(android.os.Build.VERSION.SDK_INT>=26&&(flags&MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME)!=0)throw new IOException("Không hỗ trợ khung dữ liệu phân mảnh");
+   if((flags&MediaExtractor.SAMPLE_FLAG_ENCRYPTED)!=0)throw new IOException("Không hỗ trợ nội dung mã hóa");
+   info.set(0,size,muxTime,(flags&MediaExtractor.SAMPLE_FLAG_SYNC)!=0?MediaCodec.BUFFER_FLAG_KEY_FRAME:0);
+   buffer.position(0);buffer.limit(size);
+   mux.writeSampleData(target,buffer,info);
+   if(next==0)videoWritten++;else audioWritten++;
+   source.advance();
+  }
+  if(videoWritten==0||audioWritten==0)throw new IOException("Track video hoặc âm thanh không có dữ liệu trong khoảng xuất");
  }
+
 }
