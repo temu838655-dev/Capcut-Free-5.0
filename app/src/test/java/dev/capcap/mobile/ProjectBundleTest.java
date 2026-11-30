@@ -9,8 +9,8 @@ import static org.junit.Assert.*;
 public class ProjectBundleTest {
  @Test public void boundedCopyAcceptsExactLimit()throws Exception{
   byte[] source={1,2,3,4,5};ByteArrayOutputStream output=new ByteArrayOutputStream();
-  ProjectBundle.copyLimited(new ByteArrayInputStream(source),output,source.length,"too large");
-  assertArrayEquals(source,output.toByteArray());
+  long copied=ProjectBundle.copyLimited(new ByteArrayInputStream(source),output,source.length,"too large");
+  assertEquals(source.length,copied);assertArrayEquals(source,output.toByteArray());
  }
  @Test public void boundedCopyRejectsOneByteOverLimit()throws Exception{
   byte[] source={1,2,3};ByteArrayOutputStream output=new ByteArrayOutputStream();
@@ -22,6 +22,7 @@ public class ProjectBundleTest {
  @Test public void boundedCopyAllowsEmptyStream()throws Exception{
   ByteArrayOutputStream output=new ByteArrayOutputStream();
   ProjectBundle.copyLimited(new ByteArrayInputStream(new byte[0]),output,0,"too large");
+  assertEquals(0,ProjectBundle.copyLimited(new ByteArrayInputStream(new byte[0]),new ByteArrayOutputStream(),0,"too large"));
   assertEquals(0,output.size());
  }
 }
