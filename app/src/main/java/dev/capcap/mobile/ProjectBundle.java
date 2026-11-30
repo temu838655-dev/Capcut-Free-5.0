@@ -80,7 +80,7 @@ final class ProjectBundle {
  private static byte[] readLimited(InputStream in,int limit,String message)throws IOException{
   ByteArrayOutputStream out=new ByteArrayOutputStream();copyLimited(in,out,limit,message);return out.toByteArray();
  }
- private static void copyLimited(InputStream in,OutputStream out,long limit,String message)throws IOException{
+ static void copyLimited(InputStream in,OutputStream out,long limit,String message)throws IOException{
   byte[] buffer=new byte[65536];long total=0;int count;
   while((count=in.read(buffer))!=-1){total+=count;if(total>limit)throw new IOException(message);out.write(buffer,0,count);}
  }
