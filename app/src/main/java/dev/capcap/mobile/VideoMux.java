@@ -18,8 +18,24 @@ final class VideoMux {
  if(vf.containsKey(MediaFormat.KEY_ROTATION))mux.setOrientationHint(vf.getInteger(MediaFormat.KEY_ROTATION));
  int vt=mux.addTrack(vf),at=mux.addTrack(af);mux.start();
  copy(ve,mux,vt,Long.MAX_VALUE);copy(ae,mux,at,duration);mux.stop();mux.release();mux=null;
- try(InputStream in=new FileInputStream(temp);OutputStream out=context.getContentResolver().openOutputStream(target,"wt")){if(out==null)throw new IOException("Không mở được tệp xuất");byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);out.flush();}if(!temp.isFile()||temp.length()==0)throw new IOException("Video sau khi trộn bị rỗng");success=true;
- }finally{ve.release();ae.release();if(mux!=null)mux.release();if(!temp.delete())android.util.Log.w("VideoMux","Không xóa được tệp tạm: "+temp.getName());if(!success)try{android.provider.DocumentsContract.deleteDocument(context.getContentResolver(),target);}catch(Exception ignored){}}
+ if(!temp.isFile()||temp.length()==0)throw new IOException("Video sau khi trộn bị rỗng");
+ try(InputStream in=new FileInputStream(temp);OutputStream out=context.getContentResolver().openOutputStream(target,"wt")){
+  if(out==null)throw new IOException("Không mở được tệp xuất");
+  byte[] b=new byte[65536];int n;long copied=0;
+  while((n=in.read(b))!=-1){out.write(b,0,n);copied+=n;}
+  out.flush();if(copied==0)throw new IOException("Tệp MP4 xuất ra bị rỗng");
+ }
+ success=true;
+ }finally{
+  try{ve.release();}finally{
+   try{ae.release();}finally{
+    try{if(mux!=null)mux.release();}finally{
+     if(!temp.delete())android.util.Log.w("VideoMux","Không xóa được tệp tạm: "+temp.getName());
+     if(!success)try{android.provider.DocumentsContract.deleteDocument(context.getContentResolver(),target);}catch(Exception ignored){}
+    }
+   }
+  }
+ }
  }
  static MediaFormat select(MediaExtractor e,String prefix)throws IOException{
  for(int i=0;i<e.getTrackCount();i++){MediaFormat f=e.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);if(mime!=null&&mime.startsWith(prefix)){e.selectTrack(i);return f;}}
