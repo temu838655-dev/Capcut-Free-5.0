@@ -154,3 +154,16 @@ Không tuyên bố tương đương CapCap chỉ vì các nút chức năng đã
 - Bổ sung unit tests cho lưu/đọc giọng offline, tách biệt với giọng AI, tương thích metadata version 1 và kiểm tra ID không hợp lệ.
 
 **Giới hạn cần xác minh:** danh sách giọng phụ thuộc engine và gói dữ liệu tiếng Việt trên từng máy. CI/Emulator không thể chứng minh thiết bị người dùng có đủ giọng; cần thử trên ít nhất hai engine/thiết bị Android thực tế trước khi tuyên bố chất lượng giọng hoặc khả năng tương thích rộng.
+
+
+## Cập nhật 2026-12-01 — gia cố media, bảo vệ tệp và tối ưu APK
+
+- Tách phép tính timeline audio/video thành `MediaTimeline`, dùng chung mốc thời gian microsecond; giữ khoảng lệch khi track âm thanh bắt đầu trước/sau video và giới hạn cả hai track tại thời điểm kết thúc video.
+- Bổ sung unit tests cho timeline: audio bắt đầu trước video, audio bắt đầu sau video, timestamp/duration không hợp lệ, tràn số và sample nằm trước origin.
+- Gia cố cleanup đầu ra cho VideoMux, MixExport, ProjectBundle và AiVoice: chỉ xóa URI đích nếu output stream đã mở thành công và thao tác ghi thực sự bắt đầu; tránh xóa nhầm đích chưa được chạm tới khi preflight/synthesis thất bại.
+- Bật ABI split cho ARMv7, ARM64, x86 và x86_64; CI cài bản x86_64 lên emulator. Artifact debug được đo ở lượt CI 2026-12-01 có kích thước: ARM64 74,334,084 bytes; ARMv7 54,737,948 bytes; x86 82,718,512 bytes; x86_64 84,536,080 bytes. Đây là APK debug theo kiến trúc, không phải bản release ký production.
+- Workflow CI hiện hủy các lượt Android CI cũ khi có commit mới, tránh tiếp tục chạy các pipeline lỗi thời.
+
+**Xác minh CI:** các lượt 46522203083, 46522208099, 46522213006, 46522435766, 46522558509 và 46522677362 đều hoàn thành Build, Lint, Unit Test và Emulator Smoke Test thành công. Một số lượt ABI đầu tiên thất bại riêng ở bước tải artifact do tên artifact giữa job build/smoke chưa đồng nhất; tên đã được chuẩn hóa và lượt 46522435766 cùng lượt mới nhất 46522677362 đã vượt qua toàn bộ workflow.
+
+**Chưa đủ điều kiện production:** smoke test hiện chỉ cài và khởi chạy app, kiểm tra bốn tab và khởi động lại Activity; nó chưa thực hiện xuất video/audio thực tế trên điện thoại Android thật. Repository cũng chưa có cấu hình ký release bằng keystore production ổn định. Không phát hành APK debug như bản chính thức.
