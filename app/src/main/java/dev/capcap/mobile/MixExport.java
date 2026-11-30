@@ -99,7 +99,7 @@ final class MixExport {
   if(finished)return;
   finished=true;handler.removeCallbacks(poll);
   Thread worker=copyThread;if(worker!=null&&worker!=Thread.currentThread()&&canceled)worker.interrupt();
-  if(canceled)try{android.provider.DocumentsContract.deleteDocument(appContext.getContentResolver(),target);}catch(Exception ignored){}
+  if(canceled||error!=null)try{android.provider.DocumentsContract.deleteDocument(appContext.getContentResolver(),target);}catch(Exception ignored){}
   if(temp!=null&&!temp.delete())temp.deleteOnExit();
   if(!activity.isFinishing()&&!activity.isDestroyed()){
    if(dialog!=null&&dialog.isShowing())dialog.dismiss();
