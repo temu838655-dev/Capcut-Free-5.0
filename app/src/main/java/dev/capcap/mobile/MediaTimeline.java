@@ -34,8 +34,8 @@ final class MediaTimeline {
 
  /** Returns the next track to mux (0=video, 1=audio, -1=finished). */
  int nextTrack(long videoTimeUs,long audioTimeUs){
-  boolean videoReady=videoTimeUs>=originUs&&videoTimeUs<videoEndUs;
-  boolean audioReady=audioTimeUs>=originUs&&audioTimeUs<videoEndUs;
+  boolean videoReady=videoTimeUs>=0&&videoTimeUs<videoEndUs;
+  boolean audioReady=audioTimeUs>=0&&audioTimeUs<videoEndUs;
   if(!videoReady&&!audioReady)return -1;
   if(!audioReady)return 0;
   if(!videoReady)return 1;
