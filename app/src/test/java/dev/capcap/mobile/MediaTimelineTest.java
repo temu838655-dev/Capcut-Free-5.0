@@ -25,6 +25,12 @@ public class MediaTimelineTest {
   assertEquals(0,timeline.nextTrack(1_750_000L,2_000_000L));
   assertEquals(0,timeline.nextTrack(2_000_000L,2_000_000L));
  }
+ @Test public void doesNotHideSampleBeforeSharedOrigin(){
+  MediaTimeline timeline=MediaTimeline.forReplacement(2_000_000L,2_000_000L,3_000_000L);
+  assertEquals(0,timeline.nextTrack(1_999_999L,3_000_000L));
+  try{timeline.toMuxTimeUs(1_999_999L);fail("Expected pre-origin sample rejection");}
+  catch(IllegalArgumentException expected){assertTrue(expected.getMessage().contains("origin"));}
+ }
  @Test public void stopsTracksAtVideoEnd(){
   MediaTimeline timeline=MediaTimeline.forReplacement(1_000_000L,1_000_000L,2_000_000L);
   assertEquals(1,timeline.nextTrack(3_000_000L,2_999_999L));
