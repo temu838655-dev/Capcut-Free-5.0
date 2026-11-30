@@ -25,6 +25,6 @@ final class WavAac {
  else if(index>=0){ByteBuffer buf=codec.getOutputBuffer(index);if(info.size>0&&(info.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)==0){if(track<0||buf==null)throw new IOException("AAC chưa sẵn sàng");buf.position(info.offset);buf.limit(info.offset+info.size);mux.writeSampleData(track,buf,info);}outputDone=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;codec.releaseOutputBuffer(index,false);lastProgress=android.os.SystemClock.elapsedRealtime();}
  }
  mux.stop();ok=true;return temp;
- }finally{if(codec!=null)codec.release();if(mux!=null)mux.release();if(!ok&&!temp.delete())temp.deleteOnExit();}
+ }finally{try{if(codec!=null)codec.release();}finally{try{if(mux!=null)mux.release();}finally{if(!ok&&!temp.delete())temp.deleteOnExit();}}}
  }
 }
