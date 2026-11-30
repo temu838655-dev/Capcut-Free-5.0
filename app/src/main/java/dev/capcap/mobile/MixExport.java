@@ -79,6 +79,7 @@ final class MixExport {
     if(canceled||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Đã hủy thao tác lưu");
     out.write(b,0,n);
    }
+   if(canceled||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Đã hủy thao tác lưu");
    out.flush();
   }catch(Exception e){if(!canceled)error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
   if(canceled)try{android.provider.DocumentsContract.deleteDocument(appContext.getContentResolver(),target);}catch(Exception ignored){}
