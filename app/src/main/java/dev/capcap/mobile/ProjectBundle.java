@@ -22,7 +22,7 @@ final class ProjectBundle {
   if(profileData.getBytes(StandardCharsets.UTF_8).length>MAX_PROFILE_BYTES)throw new IOException("Metadata phân vai vượt giới hạn 2 MB");
   String mime=c.getContentResolver().getType(source);String extension=mime==null?null:android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
   if(extension==null||!extension.matches("[a-zA-Z0-9]{1,10}"))extension="bin";
-  String video="video."+extension;boolean success=false;
+  String video="video."+extension;
   try(InputStream in=c.getContentResolver().openInputStream(source);OutputStream out=c.getContentResolver().openOutputStream(target,"wt")){
    if(in==null||out==null)throw new IOException("Không mở được tệp");
    try(ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(out))){
@@ -52,6 +52,7 @@ final class ProjectBundle {
       String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(java.util.Locale.ROOT);
       temporary=File.createTempFile("capcap-import-",".tmp",context.getFilesDir());
       try(OutputStream out=new BufferedOutputStream(new FileOutputStream(temporary))){copyLimited(zip,out,MAX_VIDEO_BYTES,"Video trong ZIP vượt giới hạn 4 GB");}
+      if(temporary.length()==0)throw new IOException("Video trong ZIP bị rỗng");
       installed=new File(context.getFilesDir(),"project-import-"+UUID.randomUUID().toString()+"."+ext);
       if(!temporary.renameTo(installed))throw new IOException("Không thể lưu video đã nhập");
       temporary=null;videoSeen=true;
