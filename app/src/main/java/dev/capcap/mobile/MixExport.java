@@ -82,7 +82,6 @@ final class MixExport {
    if(canceled||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Đã hủy thao tác lưu");
    out.flush();
   }catch(Exception e){if(!canceled)error=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
-  if(canceled)try{android.provider.DocumentsContract.deleteDocument(appContext.getContentResolver(),target);}catch(Exception ignored){}
   final String message=error;
   handler.post(()->finish(message));
  }
@@ -100,6 +99,7 @@ final class MixExport {
   if(finished)return;
   finished=true;handler.removeCallbacks(poll);
   Thread worker=copyThread;if(worker!=null&&worker!=Thread.currentThread()&&canceled)worker.interrupt();
+  if(canceled)try{android.provider.DocumentsContract.deleteDocument(appContext.getContentResolver(),target);}catch(Exception ignored){}
   if(temp!=null&&!temp.delete())temp.deleteOnExit();
   if(!activity.isFinishing()&&!activity.isDestroyed()){
    if(dialog!=null&&dialog.isShowing())dialog.dismiss();
