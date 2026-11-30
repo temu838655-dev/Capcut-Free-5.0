@@ -31,4 +31,14 @@ final class MediaTimeline {
  boolean isInsideVideo(long sourceTimeUs){
   return sourceTimeUs>=originUs&&sourceTimeUs<videoEndUs;
  }
+
+ /** Returns the next track to mux (0=video, 1=audio, -1=finished). */
+ int nextTrack(long videoTimeUs,long audioTimeUs){
+  boolean videoReady=videoTimeUs>=originUs&&videoTimeUs<videoEndUs;
+  boolean audioReady=audioTimeUs>=originUs&&audioTimeUs<videoEndUs;
+  if(!videoReady&&!audioReady)return -1;
+  if(!audioReady)return 0;
+  if(!videoReady)return 1;
+  return videoTimeUs<=audioTimeUs?0:1;
+ }
 }
