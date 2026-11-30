@@ -24,15 +24,17 @@ final class ProjectBundle {
   String mime=c.getContentResolver().getType(source);String extension=mime==null?null:android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
   if(extension==null||!extension.matches("[a-zA-Z0-9]{1,10}"))extension="bin";
   String video="video."+extension;
+  boolean targetTouched=false;
   try(InputStream in=c.getContentResolver().openInputStream(source);OutputStream out=c.getContentResolver().openOutputStream(target,"wt")){
    if(in==null||out==null)throw new IOException("Không mở được tệp");
+   targetTouched=true;
    try(ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(out))){
     zip.setLevel(0);zip.putNextEntry(new ZipEntry(video));long videoBytes=copyLimited(in,zip,MAX_VIDEO_BYTES,"Video vượt giới hạn 4 GB");zip.closeEntry();if(videoBytes==0)throw new IOException("Video nguồn bị rỗng");
     zip.setLevel(6);entry(zip,"subtitles.srt",srt);entry(zip,"voice-profiles.properties",profileData);
     entry(zip,"README.txt","CapCap Android project exchange bundle\\nExtract the ZIP, then import "+video+" and subtitles.srt into your video editor.\\nvoice-profiles.properties stores CapCap speaker and voice assignments as companion metadata.\\nThis is not a native CapCut draft.\\n");
    }
   }catch(IOException|RuntimeException e){
-   try{android.provider.DocumentsContract.deleteDocument(c.getContentResolver(),target);}catch(Exception ignored){}
+   if(targetTouched)try{android.provider.DocumentsContract.deleteDocument(c.getContentResolver(),target);}catch(Exception ignored){}
    if(e instanceof IOException)throw(IOException)e;
    throw new IOException("Không thể đóng gói dự án",e);
   }
