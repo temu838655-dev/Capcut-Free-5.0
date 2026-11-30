@@ -284,7 +284,19 @@ public class MainActivity extends Activity {
  SeekBar.OnSeekBarChangeListener gainLabel(TextView label,String name){return new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar bar,int progress,boolean user){label.setText(name+": "+progress+"%");}public void onStartTrackingTouch(SeekBar bar){}public void onStopTrackingTouch(SeekBar bar){}};}
  void extractSound(android.net.Uri target){
  final android.net.Uri source=selectedVideo;if(source==null)return;
- new Thread(()->{File temp=null;try{temp=AudioExtract.extract(getApplicationContext(),source,Long.MAX_VALUE);try(InputStream in=new FileInputStream(temp);OutputStream out=getContentResolver().openOutputStream(target,"wt")){if(out==null)throw new IOException("Không mở được tệp xuất");byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã xuất âm thanh gốc",Toast.LENGTH_LONG).show();});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Tách âm thanh thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}finally{if(temp!=null&&!temp.delete())temp.deleteOnExit();}}).start();
+ new Thread(()->{File temp=null;try{
+  temp=AudioExtract.extract(getApplicationContext(),source,Long.MAX_VALUE);
+  try(InputStream in=new FileInputStream(temp);OutputStream out=getApplicationContext().getContentResolver().openOutputStream(target,"wt")){
+   if(out==null)throw new IOException("Không mở được tệp xuất");
+   byte[] buf=new byte[65536];int n;long copied=0;
+   while((n=in.read(buf))!=-1){out.write(buf,0,n);copied+=n;}
+   out.flush();if(copied==0)throw new IOException("Track âm thanh trích xuất bị rỗng");
+  }
+  runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã xuất âm thanh gốc",Toast.LENGTH_LONG).show();});
+ }catch(Exception e){
+  try{android.provider.DocumentsContract.deleteDocument(getApplicationContext().getContentResolver(),target);}catch(Exception ignored){}
+  runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Tách âm thanh thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});
+ }finally{if(temp!=null&&!temp.delete())temp.deleteOnExit();}}).start();
  }
  void pickProjectBundle(){
   Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.setType("application/zip");intent.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(intent,19);
@@ -313,7 +325,7 @@ public class MainActivity extends Activity {
  void exportMux(android.net.Uri target){
  final android.net.Uri source=muxVideo,audio=muxAudio;muxVideo=null;muxAudio=null;if(source==null||audio==null)return;
  Toast.makeText(this,"Đang xuất MP4...",Toast.LENGTH_LONG).show();
- new Thread(()->{try{File encoded=null;try{if(WavAac.isWav(getApplicationContext(),audio)){encoded=WavAac.encode(getApplicationContext(),audio);VideoMux.replaceAudio(getApplicationContext(),source,android.net.Uri.fromFile(encoded),target);}else VideoMux.replaceAudio(getApplicationContext(),source,audio,target);}finally{if(encoded!=null&&!encoded.delete())encoded.deleteOnExit();}runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã xuất MP4",Toast.LENGTH_LONG).show();});}catch(Exception e){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Xuất MP4 thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
+ new Thread(()->{try{File encoded=null;try{if(WavAac.isWav(getApplicationContext(),audio)){encoded=WavAac.encode(getApplicationContext(),audio);VideoMux.replaceAudio(getApplicationContext(),source,android.net.Uri.fromFile(encoded),target);}else VideoMux.replaceAudio(getApplicationContext(),source,audio,target);}finally{if(encoded!=null&&!encoded.delete())encoded.deleteOnExit();}runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Đã xuất MP4",Toast.LENGTH_LONG).show();});}catch(Exception e){try{android.provider.DocumentsContract.deleteDocument(getApplicationContext().getContentResolver(),target);}catch(Exception ignored){}runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,"Xuất MP4 thất bại: "+e.getMessage(),Toast.LENGTH_LONG).show();});}}).start();
  }
  void saveVoiceProfiles(){
  try{getPreferences(MODE_PRIVATE).edit().putString("voiceProfiles",voiceProfiles.serialize()).apply();}
