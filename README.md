@@ -4,6 +4,13 @@ An independent Android video subtitle and dubbing workspace inspired by the work
 
 > **Status: development preview.** This repository is not yet a verified production release. Build, lint, unit tests, and real-device export checks must pass before publishing a production APK.
 
+## Studio screen (0.2.0)
+
+- Project library stored on the device; projects and the draft saved by the earlier screen are imported on first start.
+- Editor with video preview, subtitle timeline, subtitle list and five steps: prepare, transcribe, translate, voice, export.
+- "Run all" and single steps run through WorkManager with progress, cancel and retry; finished steps are kept.
+- The earlier screen stays available as "Công cụ nâng cao" for speaker profiles, image OCR, batch audio extraction and ZIP bundles.
+
 ## Current Android capabilities
 
 - Local video playback and subtitle preview.
@@ -31,7 +38,7 @@ An independent Android video subtitle and dubbing workspace inspired by the work
 - Dedicated source separation (Vocals/BGM), automatic speaker diarization/character detection, and a full offline neural TTS engine are not yet implemented. Offline per-character voices depend on compatible Vietnamese voices already installed in Android TTS; unavailable voices are rejected with a clear prompt to reselect rather than silently substituting another speaker.
 - AI translation and cloud TTS send the selected text/audio to the configured provider. If a fallback provider is configured, subtitle text may also be sent to that provider.
 - Android TTS offline voice availability depends on the speech engines and Vietnamese voice data installed on the device.
-- Named projects currently use Android SharedPreferences and are capped at 1.5 MB of UTF-8 subtitle text per project; a dedicated database/file-backed project library with autosave history is still future work.
+- The Studio library keeps metadata in Room and subtitles in per-project files; edit history is not kept yet.
 - A successful GitHub commit is not proof of a working APK. Production release requires CI and device verification.
 
 ## Build and verification
@@ -46,11 +53,12 @@ It then runs a basic Android Emulator smoke test. Architecture-specific developm
 
 ## API key handling
 
-- API keys are entered at the time of the operation and held in memory for the translation request.
-- The translation helper does not persist or log API keys.
-- To rotate keys, paste one key per line in the primary provider field. You may also separate keys with commas or semicolons.
-- An optional fallback field accepts multiple keys for the other provider. Configure a fallback only if you consent to sending subtitle text to that provider.
+- Keys saved in the Studio settings are encrypted with an Android Keystore key; app backup is disabled.
+- Keys are sent only to the provider they belong to and are never written to WorkManager data or logs.
+- Cross-provider translation fallback is off by default. Turning it on allows subtitle text to be sent to the second provider.
+- The advanced tools screen still asks for keys at the time of each operation and does not store them.
 - Never commit API keys, signing files, passwords, or keystore data to this repository.
+- The bundled Montserrat font is licensed under the SIL Open Font License; see `third_party/montserrat/OFL.txt`.
 
 ## Project comparison
 

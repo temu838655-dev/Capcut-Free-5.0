@@ -4,7 +4,7 @@ concurrency:
   cancel-in-progress: true
 on:
   push:
-    branches: [main]
+    branches: [main, 'studio-ui-**']
   workflow_dispatch:
     inputs:
       publish_preview:
