@@ -7,10 +7,14 @@ import java.io.OutputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
@@ -23,6 +27,11 @@ final class AiTranslator {
     private static final int BATCH_SIZE = 12;
     private static final int MAX_RESPONSE_BYTES = 2_000_000;
     private static final int MAX_ATTEMPTS_PER_KEY = 3;
+    private static final Pattern RETRY_DELAY =
+            Pattern.compile("\"retryDelay\"\\s*:\\s*\"(\\d+(?:\\.\\d+)?)s\"");
+    private static final String[] SAFETY_CATEGORIES = {
+            "HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH",
+            "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"};
 
     private AiTranslator() {}
 
@@ -83,6 +92,7 @@ final class AiTranslator {
         List<String> accepted = new ArrayList<>(cues.size());
         int primaryCursor = 0;
         int fallbackCursor = 0;
+        boolean[] strictGemini = {true};
 
         for (int start = 0; start < cues.size(); start += BATCH_SIZE) {
             if (Thread.currentThread().isInterrupted()) {
@@ -97,7 +107,7 @@ final class AiTranslator {
             try {
                 try {
                     translated = translateWithKeys(primaryKeys, primaryCursor, cues, batch,
-                            accepted, gemini, model);
+                            accepted, gemini, model, strictGemini);
                     primaryCursor = translated.nextKey;
                 } catch (Exception error) {
                     if (error instanceof InterruptedException) throw error;
@@ -106,7 +116,7 @@ final class AiTranslator {
 
                     try {
                         translated = translateWithKeys(fallbackKeys, fallbackCursor, cues, batch,
-                                accepted, !gemini, fallbackModel);
+                                accepted, !gemini, fallbackModel, strictGemini);
                         fallbackCursor = translated.nextKey;
                     } catch (Exception fallbackFailure) {
                         if (fallbackFailure instanceof InterruptedException) throw fallbackFailure;
@@ -182,7 +192,8 @@ final class AiTranslator {
                                                   List<Srt.Cue> allCues,
                                                   List<Srt.Cue> batch,
                                                   List<String> accepted,
-                                                  boolean gemini, String model)
+                                                  boolean gemini, String model,
+                                                  boolean[] strictGemini)
             throws Exception {
         Exception lastFailure = null;
         for (int offset = 0; offset < keys.size(); offset++) {
@@ -194,13 +205,20 @@ final class AiTranslator {
 
             for (int attempt = 0; attempt < MAX_ATTEMPTS_PER_KEY; attempt++) {
                 try {
-                    List<String> result = requestBatch(key, allCues, batch, accepted, gemini, model);
+                    List<String> result = requestBatch(key, allCues, batch, accepted, gemini, model,
+                            strictGemini[0]);
                     return new BatchResult(result, (index + 1) % keys.size());
                 } catch (Exception failure) {
                     if (failure instanceof InterruptedException) throw failure;
                     lastFailure = failure;
+                    if (gemini && strictGemini[0] && safeMessage(failure).contains("HTTP 400")) {
+                        // The model may reject the schema/safety options: retry once in plain mode.
+                        strictGemini[0] = false;
+                        attempt--;
+                        continue;
+                    }
                     if (!isRetryable(failure) || attempt + 1 >= MAX_ATTEMPTS_PER_KEY) break;
-                    Thread.sleep(1000L * (1L << attempt));
+                    Thread.sleep(retryDelayMillis(failure, attempt));
                 }
             }
         }
@@ -210,7 +228,8 @@ final class AiTranslator {
 
     private static List<String> requestBatch(String token, List<Srt.Cue> allCues,
                                               List<Srt.Cue> batch, List<String> accepted,
-                                              boolean gemini, String model) throws Exception {
+                                              boolean gemini, String model,
+                                              boolean strictGemini) throws Exception {
         JSONArray input = new JSONArray();
         for (Srt.Cue cue : batch) input.put(cue.text);
 
@@ -236,12 +255,7 @@ final class AiTranslator {
         JSONObject body;
         URL endpoint;
         if (gemini) {
-            body = new JSONObject()
-                    .put("systemInstruction", new JSONObject().put("parts",
-                            new JSONArray().put(new JSONObject().put("text", instruction))))
-                    .put("contents", new JSONArray().put(new JSONObject().put("parts",
-                            new JSONArray().put(new JSONObject().put("text", payload.toString())))))
-                    .put("generationConfig", new JSONObject().put("responseMimeType", "application/json"));
+            body = geminiBody(instruction, payload.toString(), strictGemini);
             endpoint = new URL("https://generativelanguage.googleapis.com/v1beta/models/"
                     + model + ":generateContent");
         } else {
@@ -273,33 +287,22 @@ final class AiTranslator {
             if (status != 200) throw httpError(connection, status, "Dịch AI thất bại");
 
             String raw = readLimited(connection.getInputStream(), MAX_RESPONSE_BYTES);
-            JSONObject response = new JSONObject(raw);
             String content;
-            if (gemini) {
-                content = response.getJSONArray("candidates").getJSONObject(0)
-                        .getJSONObject("content").getJSONArray("parts")
-                        .getJSONObject(0).getString("text");
-            } else {
-                content = response.getJSONArray("choices").getJSONObject(0)
-                        .getJSONObject("message").getString("content");
-            }
-
-            JSONArray translations = new JSONObject(content).getJSONArray("translations");
-            if (translations.length() != batch.size()) {
-                throw new IOException("Số câu dịch không khớp: nhận "
-                        + translations.length() + ", cần " + batch.size());
-            }
-
-            List<String> result = new ArrayList<>(batch.size());
-            for (int i = 0; i < translations.length(); i++) {
-                Object value = translations.get(i);
-                if (!(value instanceof String)) {
-                    throw new IOException("Câu dịch không phải văn bản tại dòng " + (i + 1));
+            try {
+                JSONObject response = new JSONObject(raw);
+                if (gemini) {
+                    content = geminiText(response);
+                } else {
+                    content = response.getJSONArray("choices").getJSONObject(0)
+                            .getJSONObject("message").getString("content");
                 }
-                String text = ((String) value).trim().replaceAll("[\\r\\n]+", " ");
-                if (text.isEmpty()) throw new IOException("Câu dịch trống tại dòng " + (i + 1));
-                result.add(text);
+            } catch (JSONException invalid) {
+                throw new RetryableException("Phản hồi của dịch vụ AI không đúng định dạng");
             }
+
+            List<String> sources = new ArrayList<>(batch.size());
+            for (Srt.Cue cue : batch) sources.add(cue.text);
+            List<String> result = parseTranslations(content, sources);
             return result;
         } finally {
             connection.disconnect();
@@ -318,6 +321,8 @@ final class AiTranslator {
         }
         String message = prefix + " (HTTP " + status + ")";
         if (!detail.isEmpty()) message += ": " + detail.replaceAll("[\\r\\n]+", " ");
+        String hint = statusHint(status);
+        if (!hint.isEmpty()) message += " — " + hint;
         return new IOException(message);
     }
 
@@ -333,14 +338,171 @@ final class AiTranslator {
         }
     }
 
-    private static boolean isRetryable(Exception failure) {
-        String message = safeMessage(failure);
-        return message.contains("HTTP 408") || message.contains("HTTP 409")
-                || message.contains("HTTP 425") || message.contains("HTTP 429")
-                || message.contains("HTTP 500") || message.contains("HTTP 502")
-                || message.contains("HTTP 503") || message.contains("HTTP 504")
+    /** A transient problem (bad model output, empty answer, flaky network) worth another attempt. */
+    static final class RetryableException extends IOException {
+        RetryableException(String message) {
+            super(message);
+        }
+    }
+
+    static boolean isRetryable(Exception failure) {
+        if (failure instanceof RetryableException
                 || failure instanceof java.net.SocketTimeoutException
-                || failure instanceof java.net.ConnectException;
+                || failure instanceof java.net.SocketException
+                || failure instanceof java.io.EOFException) {
+            return true;
+        }
+        String message = safeMessage(failure);
+        // A per-day quota will not recover within a retry; a per-minute burst limit will.
+        if (message.contains("HTTP 429")) return !message.contains("PerDay");
+        return message.contains("HTTP 408") || message.contains("HTTP 409")
+                || message.contains("HTTP 425") || message.contains("HTTP 500")
+                || message.contains("HTTP 502") || message.contains("HTTP 503")
+                || message.contains("HTTP 504");
+    }
+
+    static long retryDelayMillis(Exception failure, int attempt) {
+        String message = safeMessage(failure);
+        if (message.contains("HTTP 429")) {
+            Matcher match = RETRY_DELAY.matcher(message);
+            if (match.find()) {
+                double seconds = Double.parseDouble(match.group(1));
+                return Math.min(60000L, (long) Math.ceil(seconds) * 1000L + 1000L);
+            }
+            return Math.min(30000L, 5000L << attempt);
+        }
+        return 1000L << attempt;
+    }
+
+    static String statusHint(int status) {
+        switch (status) {
+            case 429:
+                return "Hết hạn mức (quota) hoặc gọi quá nhanh. Hãy đợi ít phút hoặc thêm key khác trong Cài đặt.";
+            case 404:
+                return "Model không tồn tại hoặc key không có quyền dùng model này. Hãy đổi model trong Cài đặt.";
+            case 401:
+            case 403:
+                return "Key không hợp lệ hoặc không có quyền. Hãy kiểm tra lại key trong Cài đặt.";
+            default:
+                return "";
+        }
+    }
+
+    static JSONObject geminiBody(String instruction, String payloadText, boolean strict)
+            throws Exception {
+        JSONObject config = new JSONObject().put("responseMimeType", "application/json");
+        JSONObject body = new JSONObject()
+                .put("systemInstruction", new JSONObject().put("parts",
+                        new JSONArray().put(new JSONObject().put("text", instruction))))
+                .put("contents", new JSONArray().put(new JSONObject().put("parts",
+                        new JSONArray().put(new JSONObject().put("text", payloadText)))))
+                .put("generationConfig", config);
+        if (strict) {
+            config.put("responseSchema", new JSONObject().put("type", "OBJECT")
+                    .put("properties", new JSONObject().put("translations", new JSONObject()
+                            .put("type", "ARRAY")
+                            .put("items", new JSONObject().put("type", "STRING"))))
+                    .put("required", new JSONArray().put("translations")));
+            JSONArray safety = new JSONArray();
+            for (String category : SAFETY_CATEGORIES) {
+                safety.put(new JSONObject().put("category", category).put("threshold", "BLOCK_NONE"));
+            }
+            body.put("safetySettings", safety);
+        }
+        return body;
+    }
+
+    /** Joins the visible text parts of the first candidate, or explains why there is none. */
+    static String geminiText(JSONObject response) throws IOException {
+        JSONObject feedback = response.optJSONObject("promptFeedback");
+        String blockReason = feedback == null ? "" : feedback.optString("blockReason", "");
+        JSONArray candidates = response.optJSONArray("candidates");
+        JSONObject candidate = candidates == null ? null : candidates.optJSONObject(0);
+        if (candidate == null) {
+            if (!blockReason.isEmpty()) {
+                throw new IOException("Gemini từ chối nội dung này (" + blockReason
+                        + "). Hãy thử model khác hoặc dịch bằng OpenAI.");
+            }
+            throw new RetryableException("Gemini không trả về kết quả nào");
+        }
+        String finish = candidate.optString("finishReason", "");
+        StringBuilder text = new StringBuilder();
+        JSONObject content = candidate.optJSONObject("content");
+        JSONArray parts = content == null ? null : content.optJSONArray("parts");
+        if (parts != null) {
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject part = parts.optJSONObject(i);
+                if (part == null || part.optBoolean("thought", false)) continue;
+                text.append(part.optString("text", ""));
+            }
+        }
+        if (text.length() == 0) {
+            switch (finish) {
+                case "SAFETY":
+                case "PROHIBITED_CONTENT":
+                case "BLOCKLIST":
+                case "SPII":
+                case "RECITATION":
+                case "IMAGE_SAFETY":
+                case "LANGUAGE":
+                    throw new IOException("Gemini chặn câu trả lời (" + finish
+                            + "). Hãy thử model khác hoặc dịch bằng OpenAI.");
+                default:
+                    throw new RetryableException("Gemini trả về nội dung trống"
+                            + (finish.isEmpty() ? "" : " (" + finish + ")"));
+            }
+        }
+        return text.toString();
+    }
+
+    /** Accepts {"translations":[...]}, a bare array or either wrapped in a code fence. */
+    static List<String> parseTranslations(String content, List<String> sources) throws IOException {
+        String text = stripFence(content);
+        JSONArray array = null;
+        try {
+            if (text.startsWith("[")) {
+                array = new JSONArray(text);
+            } else {
+                JSONObject object = new JSONObject(text);
+                array = object.optJSONArray("translations");
+                for (Iterator<String> keys = object.keys(); array == null && keys.hasNext(); ) {
+                    array = object.optJSONArray(keys.next());
+                }
+            }
+        } catch (JSONException invalid) {
+            throw new RetryableException("Phản hồi dịch không phải JSON hợp lệ");
+        }
+        if (array == null) throw new RetryableException("Phản hồi dịch không có danh sách câu dịch");
+        if (array.length() != sources.size()) {
+            throw new RetryableException("Số câu dịch không khớp: nhận "
+                    + array.length() + ", cần " + sources.size());
+        }
+        List<String> result = new ArrayList<>(sources.size());
+        for (int i = 0; i < array.length(); i++) {
+            Object value = array.opt(i);
+            if (!(value instanceof String)) {
+                throw new RetryableException("Câu dịch không phải văn bản tại dòng " + (i + 1));
+            }
+            String line = oneLine((String) value);
+            result.add(line.isEmpty() ? oneLine(sources.get(i)) : line);
+        }
+        return result;
+    }
+
+    private static String oneLine(String value) {
+        return value.trim().replaceAll("[\\r\\n]+", " ");
+    }
+
+    private static String stripFence(String content) {
+        String text = content == null ? "" : content.trim();
+        if (text.startsWith("```")) {
+            int newline = text.indexOf('\n');
+            text = newline < 0 ? "" : text.substring(newline + 1);
+            int close = text.lastIndexOf("```");
+            if (close >= 0) text = text.substring(0, close);
+            text = text.trim();
+        }
+        return text;
     }
 
     private static String safeMessage(Exception error) {

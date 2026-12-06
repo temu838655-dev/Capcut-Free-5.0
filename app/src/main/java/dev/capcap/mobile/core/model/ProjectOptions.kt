@@ -54,6 +54,12 @@ data class ProjectOptions(
         val SOURCE_LANGUAGES = listOf("en" to "Anh", "zh" to "Trung", "ja" to "Nhật", "ko" to "Hàn")
         val HEIGHTS = listOf(0, 720, 1080)
 
+        /** Defaults for a new project that only use providers the user has actually set up. */
+        fun forKeys(hasOpenAi: Boolean, hasGemini: Boolean): ProjectOptions = ProjectOptions(
+            translator = if (!hasOpenAi && hasGemini) TranslatorKind.GEMINI else TranslatorKind.OPENAI,
+            voice = if (hasOpenAi) VoiceMode.OPENAI else VoiceMode.OFFLINE
+        )
+
         fun decode(text: String): ProjectOptions {
             val map = text.split(';').mapNotNull {
                 val at = it.indexOf('=')

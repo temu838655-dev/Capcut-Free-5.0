@@ -74,7 +74,9 @@ class StepRunner(
         val options = project.options
         val raw = if (options.transcriber == Transcriber.WHISPER) {
             val key = settings.current().firstOpenAiKey
-            if (key.isEmpty()) throw IOException("Chưa có API key OpenAI trong Cài đặt")
+            if (key.isEmpty()) {
+                throw IOException("Chưa có API key OpenAI cho Whisper. Hãy thêm key trong Cài đặt hoặc đổi nguồn chép lời sang OCR.")
+            }
             progress(null)
             runInterruptible(Dispatchers.IO) { Engines.transcribeVideo(context, uri, key) }
         } else {
@@ -101,7 +103,15 @@ class StepRunner(
         val config = settings.current()
         val gemini = project.options.translator == TranslatorKind.GEMINI
         val keys = if (gemini) config.geminiKeys else config.openAiKeys
-        if (keys.isBlank()) throw IOException("Chưa có API key ${if (gemini) "Gemini" else "OpenAI"} trong Cài đặt")
+        if (keys.isBlank()) {
+            val other = if (gemini) config.openAiKeys else config.geminiKeys
+            val name = if (gemini) "Gemini" else "OpenAI"
+            val alternative = if (gemini) "OpenAI" else "Gemini"
+            throw IOException(
+                "Chưa có API key $name trong Cài đặt." +
+                    if (other.isNotBlank()) " Bạn đang có key $alternative: hãy đổi mục \"Dịch bằng\" sang $alternative." else ""
+            )
+        }
         val fallbackKeys = if (!config.allowFallback) "" else if (gemini) config.openAiKeys else config.geminiKeys
         progress(null)
         return try {
@@ -148,7 +158,9 @@ class StepRunner(
         var key: String? = null
         var offline = ""
         if (project.options.voice == VoiceMode.OPENAI) {
-            key = config.firstOpenAiKey.ifEmpty { throw IOException("Chưa có API key OpenAI trong Cài đặt") }
+            key = config.firstOpenAiKey.ifEmpty {
+                throw IOException("Chưa có API key OpenAI cho giọng AI. Hãy thêm key trong Cài đặt hoặc đổi sang \"Giọng Android\" (miễn phí).")
+            }
         } else {
             offline = config.offlineVoice.ifEmpty { OfflineVoices.list(context).firstOrNull().orEmpty() }
             if (offline.isEmpty()) throw IOException("Máy chưa có giọng Việt offline. Hãy tải trong cài đặt đọc văn bản của Android.")
@@ -159,7 +171,7 @@ class StepRunner(
             runInterruptible(Dispatchers.IO) {
                 Engines.renderVoice(
                     context, temp, SubtitleFormat.srt(cues), project.voiceProfiles, key, offline,
-                    project.options.voiceSpeed.toDouble()
+                    project.options.voiceSpeed.toDouble(), project.durationMs
                 ) { progress(it) }
             }
             if (!temp.renameTo(target)) throw IOException("Không lưu được giọng đọc")

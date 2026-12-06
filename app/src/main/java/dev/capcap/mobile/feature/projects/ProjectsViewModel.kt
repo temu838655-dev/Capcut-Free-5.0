@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.capcap.mobile.CapcutApp
 import dev.capcap.mobile.core.data.VideoFiles
+import dev.capcap.mobile.core.model.ProjectOptions
 import dev.capcap.mobile.core.model.ProjectSummary
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,7 +51,9 @@ class ProjectsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun create(uri: Uri) = reporting("Không tạo được dự án") {
         val name = VideoFiles.keep(getApplication(), uri)
-        openChannel.send(graph.projects.create(name, uri.toString()))
+        val config = graph.settings.current()
+        val options = ProjectOptions.forKeys(config.openAiKeys.isNotBlank(), config.geminiKeys.isNotBlank())
+        openChannel.send(graph.projects.create(name, uri.toString(), options))
     }
 
     fun rename(id: Long, name: String) = reporting("Không đổi được tên") {

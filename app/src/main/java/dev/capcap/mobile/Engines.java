@@ -78,8 +78,9 @@ public final class Engines {
     /** Pass a null openAiKey to synthesize with the Android offline voice. */
     public static void renderVoice(Context context, File target, String srt, String profiles,
                                    String openAiKey, String offlineVoice, double speed,
-                                   Progress progress) throws Exception {
-        List<Srt.Cue> cues = Srt.parse(srt);
+                                   long videoLimitMs, Progress progress) throws Exception {
+        List<Srt.Cue> cues = AiVoice.clampToVideo(Srt.parse(srt), videoLimitMs);
+        if (cues.isEmpty()) throw new IOException("Không còn phụ đề nằm trong thời lượng video");
         VoiceProfiles snapshot = VoiceProfiles.deserialize(profiles);
         Srt.Cue[] current = {null};
         int[] started = {0};
@@ -97,7 +98,7 @@ public final class Engines {
                 String chosen = snapshot.offlineVoiceFor(cue);
                 offline.setVoice(chosen.isEmpty() ? offlineVoice : chosen);
                 return offline.synthesize(cue.text, rate);
-            }, speed);
+            }, speed, videoLimitMs);
         } catch (InterruptedException | InterruptedIOException e) {
             throw e;
         } catch (Exception e) {

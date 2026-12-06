@@ -84,4 +84,44 @@ public class AiVoiceTest {
  @Test(expected=IOException.class) public void rejectsMalformedPcm()throws Exception{
   AiVoice.fit(new byte[]{1,2,3},10);
  }
+ @Test public void compressesSlightlyLongCueToItsSlot()throws Exception{
+  byte[] result=AiVoice.synthesizeToFitStretching((text,speed)->new byte[300],"Câu hơi dài",100,1.0);
+  assertEquals(200,result.length);
+ }
+ @Test public void keepsShortCueUntouchedWhenStretching()throws Exception{
+  byte[] pcm=new byte[80];
+  assertArrayEquals(pcm,AiVoice.synthesizeToFitStretching((text,speed)->pcm,"Ngắn",100,1.0));
+ }
+ @Test(expected=IOException.class) public void stretchingStillRejectsHugeOverflow()throws Exception{
+  AiVoice.synthesizeToFitStretching((text,speed)->new byte[600],"Câu rất dài",100,1.0);
+ }
+ @Test public void stretchingErrorExplainsHowMuchFasterIsNeeded()throws Exception{
+  try{AiVoice.synthesizeToFitStretching((text,speed)->new byte[600],"Câu rất dài",100,1.0);fail();}
+  catch(IOException e){assertTrue(e.getMessage(),e.getMessage().contains("3.0"));}
+ }
+ @Test public void clampsCuesToVideoLength(){
+  List<Srt.Cue> cues=new ArrayList<>();
+  cues.add(new Srt.Cue(0,2000,"a"));cues.add(new Srt.Cue(9000,12000,"b"));cues.add(new Srt.Cue(10000,11000,"c"));cues.add(new Srt.Cue(9900,10200,"d"));
+  List<Srt.Cue> result=AiVoice.clampToVideo(cues,10000);
+  assertEquals(2,result.size());
+  assertEquals(2000,result.get(0).end);
+  assertEquals(10000,result.get(1).end);
+  assertEquals("b",result.get(1).text);
+ }
+ @Test public void unknownVideoLengthKeepsEveryCue(){
+  List<Srt.Cue> cues=new ArrayList<>();cues.add(new Srt.Cue(0,2000,"a"));cues.add(new Srt.Cue(9000,12000,"b"));
+  assertEquals(2,AiVoice.clampToVideo(cues,0).size());
+ }
+ @Test public void slotEndsReachNextCueMinusGap(){
+  List<Srt.Cue> cues=new ArrayList<>();
+  cues.add(new Srt.Cue(0,1000,"a"));cues.add(new Srt.Cue(3000,4000,"b"));cues.add(new Srt.Cue(4100,5000,"c"));
+  long[] slots=AiVoice.slotEnds(cues,6000);
+  assertEquals(3000-AiVoice.SLOT_GAP_MS,slots[0]);
+  assertEquals(4100-AiVoice.SLOT_GAP_MS,slots[1]);
+  assertEquals(6000,slots[2]);
+ }
+ @Test public void lastCueGetsNoTailWithoutKnownVideoLength(){
+  List<Srt.Cue> cues=new ArrayList<>();cues.add(new Srt.Cue(0,1000,"a"));
+  assertEquals(1000,AiVoice.slotEnds(cues,0)[0]);
+ }
 }

@@ -4,6 +4,7 @@ import android.net.Uri;
 import java.io.*;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
@@ -32,15 +33,33 @@ final class AiVoice {
   return synthesizeToFit((text,speed)->source.synthesize(text,speed,profiles.voiceFor(cue)),cue.text,capacity,baseSpeed);
  }
  interface CueSpeechSource{byte[] synthesize(Srt.Cue cue,double speed)throws Exception;}
- static void renderInternal(Context context,Uri uri,List<Srt.Cue> cues,CueSpeechSource source,double baseSpeed)throws Exception{
+ static final long SLOT_GAP_MS=80,TAIL_MS=3000;
+ static final double MAX_STRETCH=1.6;
+ static void renderInternal(Context context,Uri uri,List<Srt.Cue> cues,CueSpeechSource source,double baseSpeed)throws Exception{renderInternal(context,uri,cues,source,baseSpeed,0L);}
+ static long[] slotEnds(List<Srt.Cue> cues,long videoLimitMs){
+ long[] slots=new long[cues.size()];
+ for(int i=0;i<slots.length;i++){Srt.Cue c=cues.get(i);long limit=c.end;
+  if(i+1<slots.length)limit=Math.max(c.end,cues.get(i+1).start-SLOT_GAP_MS);
+  else if(videoLimitMs>0)limit=Math.max(c.end,Math.min(c.end+TAIL_MS,videoLimitMs));
+  slots[i]=limit;}
+ return slots;
+ }
+ static List<Srt.Cue> clampToVideo(List<Srt.Cue> cues,long videoLimitMs){
+ if(videoLimitMs<=0)return cues;
+ List<Srt.Cue> out=new ArrayList<>();
+ for(Srt.Cue c:cues){long end=Math.min(c.end,videoLimitMs);if(end-c.start>=300)out.add(end==c.end?c:new Srt.Cue(c.start,end,c.text));}
+ return out;
+ }
+ static void renderInternal(Context context,Uri uri,List<Srt.Cue> cues,CueSpeechSource source,double baseSpeed,long videoLimitMs)throws Exception{
  if(cues==null||cues.isEmpty()||source==null)throw new IOException("Chưa có phụ đề hợp lệ để tạo giọng");
  long end=0;for(Srt.Cue c:cues){if(c==null||c.start<0||c.end<=c.start||c.text==null||c.text.trim().isEmpty())throw new IOException("Cue phụ đề không hợp lệ");end=Math.max(end,c.end);}
+ long[] slots=slotEnds(cues,videoLimitMs);for(long slot:slots)end=Math.max(end,slot);
  if(end>1800000||cues.size()>1000)throw new IOException("Tối đa 30 phút và 1000 câu");
  File temp=File.createTempFile("dub-",".wav",context.getCacheDir());boolean success=false,targetTouched=false;
  try{
  try(RandomAccessFile out=new RandomAccessFile(temp,"rw")){
  long samples=end*RATE/1000;out.writeBytes("RIFF");le(out,36+samples*2,4);out.writeBytes("WAVEfmt ");le(out,16,4);le(out,1,2);le(out,1,2);le(out,RATE,4);le(out,RATE*2,4);le(out,2,2);le(out,16,2);out.writeBytes("data");le(out,samples*2,4);out.setLength(44+samples*2);
- for(Srt.Cue c:cues){long start=c.start*RATE/1000;int capacity=(int)((c.end-c.start)*RATE/1000);if(capacity<=0)throw new IOException("Cue quá ngắn để tạo âm thanh: "+Srt.format(c.start));byte[] pcm=synthesizeToFit((text,speed)->source.synthesize(c,speed),c.text,capacity,baseSpeed);byte[] fitted=fit(pcm,capacity);out.seek(44+start*2);byte[] existing=new byte[fitted.length];out.readFully(existing);for(int i=0;i<fitted.length;i+=2){int x=(short)((existing[i]&255)|(existing[i+1]<<8));int y=(short)((fitted[i]&255)|(fitted[i+1]<<8));int mixed=mixSample(x,y);fitted[i]=(byte)mixed;fitted[i+1]=(byte)(mixed>>8);}out.seek(44+start*2);out.write(fitted);}
+ for(int index=0;index<cues.size();index++){Srt.Cue c=cues.get(index);long start=c.start*RATE/1000;int capacity=(int)((slots[index]-c.start)*RATE/1000);if(capacity<=0)throw new IOException("Cue quá ngắn để tạo âm thanh: "+Srt.format(c.start));byte[] pcm=synthesizeToFitStretching((text,speed)->source.synthesize(c,speed),c.text,capacity,baseSpeed);byte[] fitted=fit(pcm,capacity);out.seek(44+start*2);byte[] existing=new byte[fitted.length];out.readFully(existing);for(int i=0;i<fitted.length;i+=2){int x=(short)((existing[i]&255)|(existing[i+1]<<8));int y=(short)((fitted[i]&255)|(fitted[i+1]<<8));int mixed=mixSample(x,y);fitted[i]=(byte)mixed;fitted[i+1]=(byte)(mixed>>8);}out.seek(44+start*2);out.write(fitted);}
  }
  try(InputStream in=new FileInputStream(temp);OutputStream out=context.getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Không mở được tệp xuất");targetTouched=true;byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);out.flush();}success=true;
  }finally{if(!temp.delete())temp.deleteOnExit();if(!success&&targetTouched)try{android.provider.DocumentsContract.deleteDocument(context.getContentResolver(),uri);}catch(Exception ignored){}}
@@ -55,6 +74,21 @@ final class AiVoice {
  }
  if(pcm.length/2>capacity)throw new IOException("Câu thoại vẫn dài hơn thời lượng phụ đề sau khi thử tăng tốc trong giới hạn an toàn. Hãy kéo dài cue hoặc rút gọn lời thoại.");
  return pcm;
+ }
+ static byte[] synthesizeToFitStretching(SpeechSource source,String text,int capacity,double baseSpeed)throws Exception{
+ double speed=baseSpeed;byte[] pcm=source.synthesize(text,speed);validatePcm(pcm);
+ if(capacity<=0||Double.isNaN(baseSpeed)||baseSpeed<0.5||baseSpeed>2.0)throw new IOException("Dữ liệu tổng hợp giọng hoặc tốc độ không hợp lệ");
+ for(int attempt=0;pcm.length/2>capacity&&attempt<3;attempt++){
+ double ratio=(double)(pcm.length/2)/capacity;double next=Math.min(2.0,Math.max(speed+0.1,speed*ratio*1.05));if(next<=speed)break;
+ byte[] retry=source.synthesize(text,next);validatePcm(retry);speed=next;pcm=retry;
+ }
+ int n=pcm.length/2;if(n<=capacity)return pcm;
+ double need=(double)n/capacity;
+ if(need>MAX_STRETCH)throw new IOException(String.format(java.util.Locale.US,"Câu thoại dài gấp %.1f lần thời lượng cho phép dù đã đọc nhanh nhất. Hãy kéo dài cue hoặc rút gọn lời thoại.",need));
+ short[] samples=new short[n];for(int i=0;i<n;i++)samples[i]=(short)((pcm[2*i]&255)|(pcm[2*i+1]<<8));
+ short[] fitted=TimeStretch.compress(samples,capacity,RATE);
+ byte[] out=new byte[fitted.length*2];for(int i=0;i<fitted.length;i++){out[2*i]=(byte)fitted[i];out[2*i+1]=(byte)(fitted[i]>>8);}
+ return out;
  }
  static void validatePcm(byte[] pcm)throws IOException{if(pcm==null||pcm.length==0||(pcm.length&1)!=0)throw new IOException("TTS trả về dữ liệu PCM không hợp lệ");}
  static int mixSample(int first,int second){
