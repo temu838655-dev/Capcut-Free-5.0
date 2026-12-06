@@ -92,6 +92,13 @@ fun SettingsScreen(onBack: () -> Unit, model: SettingsViewModel = viewModel()) {
                 )
                 SecretField("OpenAI (mỗi dòng một key)", form.openAiKeys) { model.change(form.copy(openAiKeys = it)) }
                 SecretField("Gemini (mỗi dòng một key)", form.geminiKeys) { model.change(form.copy(geminiKeys = it)) }
+                SecretField("FPT.AI giọng đọc (miễn phí 100.000 ký tự/tháng)", form.fptKeys) {
+                    model.change(form.copy(fptKeys = it))
+                }
+                Text(
+                    "Cách lấy key: xem docs.fpt.ai (Text to Speech). Lời thoại được gửi tới FPT.AI để tạo giọng; mỗi câu có thể mất vài giây đến 2 phút.",
+                    color = StudioColors.Muted, style = MaterialTheme.typography.bodySmall
+                )
                 OutlinedTextField(
                     form.openAiModel, { model.change(form.copy(openAiModel = it)) },
                     Modifier.fillMaxWidth(), label = { Text("Model OpenAI") }, singleLine = true

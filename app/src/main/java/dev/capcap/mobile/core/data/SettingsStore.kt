@@ -25,6 +25,7 @@ private val Context.settingsData by preferencesDataStore(name = "settings")
 data class AppSettings(
     val openAiKeys: String = "",
     val geminiKeys: String = "",
+    val fptKeys: String = "",
     val openAiModel: String = "gpt-5-mini",
     val geminiModel: String = "gemini-3.5-flash-lite",
     val allowFallback: Boolean = false,
@@ -32,11 +33,14 @@ data class AppSettings(
 ) {
     val firstOpenAiKey: String
         get() = openAiKeys.split('\n', '\r', ',', ';').map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+    val firstFptKey: String
+        get() = fptKeys.split('\n', '\r', ',', ';').map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
 }
 
 class SettingsStore(private val context: Context) {
     private val openAi = stringPreferencesKey("openai_keys")
     private val gemini = stringPreferencesKey("gemini_keys")
+    private val fpt = stringPreferencesKey("fpt_keys")
     private val openAiModel = stringPreferencesKey("openai_model")
     private val geminiModel = stringPreferencesKey("gemini_model")
     private val fallback = booleanPreferencesKey("allow_fallback")
@@ -47,6 +51,7 @@ class SettingsStore(private val context: Context) {
         AppSettings(
             openAiKeys = KeyCipher.decrypt(data[openAi].orEmpty()),
             geminiKeys = KeyCipher.decrypt(data[gemini].orEmpty()),
+            fptKeys = KeyCipher.decrypt(data[fpt].orEmpty()),
             openAiModel = data[openAiModel] ?: base.openAiModel,
             geminiModel = data[geminiModel] ?: base.geminiModel,
             allowFallback = data[fallback] ?: false,
@@ -62,6 +67,7 @@ class SettingsStore(private val context: Context) {
         context.settingsData.edit { data ->
             data[openAi] = KeyCipher.encrypt(value.openAiKeys.trim())
             data[gemini] = KeyCipher.encrypt(value.geminiKeys.trim())
+            data[fpt] = KeyCipher.encrypt(value.fptKeys.trim())
             data[openAiModel] = value.openAiModel.trim()
             data[geminiModel] = value.geminiModel.trim()
             data[fallback] = value.allowFallback

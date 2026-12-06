@@ -26,4 +26,20 @@ class DefaultOptionsTest {
         val options = ProjectOptions.forKeys(hasOpenAi = false, hasGemini = true)
         assertEquals(ProjectOptions().copy(translator = TranslatorKind.GEMINI, voice = VoiceMode.OFFLINE), options)
     }
+
+    @Test fun fptKeyWithoutOpenAiUsesTheFreeRegionalVoices() {
+        val options = ProjectOptions.forKeys(hasOpenAi = false, hasGemini = true, hasFpt = true)
+        assertEquals(TranslatorKind.GEMINI, options.translator)
+        assertEquals(VoiceMode.FPT, options.voice)
+    }
+
+    @Test fun openAiKeyStillWinsOverFptKey() {
+        val options = ProjectOptions.forKeys(hasOpenAi = true, hasGemini = false, hasFpt = true)
+        assertEquals(VoiceMode.OPENAI, options.voice)
+    }
+
+    @Test fun fptVoiceModeSurvivesSavingAndLoading() {
+        val saved = ProjectOptions(voice = VoiceMode.FPT).encode()
+        assertEquals(VoiceMode.FPT, ProjectOptions.decode(saved).voice)
+    }
 }

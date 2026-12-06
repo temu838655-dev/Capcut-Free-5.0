@@ -156,10 +156,15 @@ class StepRunner(
         if (cues.isEmpty()) throw IOException("Chưa có phụ đề để lồng tiếng")
         val config = settings.current()
         var key: String? = null
+        var fpt: String? = null
         var offline = ""
         if (project.options.voice == VoiceMode.OPENAI) {
             key = config.firstOpenAiKey.ifEmpty {
                 throw IOException("Chưa có API key OpenAI cho giọng AI. Hãy thêm key trong Cài đặt hoặc đổi sang \"Giọng Android\" (miễn phí).")
+            }
+        } else if (project.options.voice == VoiceMode.FPT) {
+            fpt = config.firstFptKey.ifEmpty {
+                throw IOException("Chưa có API key FPT.AI. Hãy thêm key trong Cài đặt hoặc đổi sang \"Giọng Android\" (miễn phí).")
             }
         } else {
             offline = config.offlineVoice.ifEmpty { OfflineVoices.list(context).firstOrNull().orEmpty() }
@@ -170,7 +175,7 @@ class StepRunner(
         try {
             runInterruptible(Dispatchers.IO) {
                 Engines.renderVoice(
-                    context, temp, SubtitleFormat.srt(cues), project.voiceProfiles, key, offline,
+                    context, temp, SubtitleFormat.srt(cues), project.voiceProfiles, key, offline, fpt,
                     project.options.voiceSpeed.toDouble(), project.durationMs
                 ) { progress(it) }
             }

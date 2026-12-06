@@ -52,6 +52,13 @@ private val AI_VOICES = listOf(
     "onyx:south" to "Nam • Nam", "nova:south" to "Nam • Nữ"
 )
 
+private val FPT_VOICES = listOf(
+    "banmai:north" to "Bắc • Nữ (Ban Mai)", "thuminh:north" to "Bắc • Nữ (Thu Minh)",
+    "leminh:north" to "Bắc • Nam (Lê Minh)",
+    "myan:central" to "Trung • Nữ (Mỹ An)", "giahuy:central" to "Trung • Nam (Gia Huy)",
+    "lannhi:south" to "Nam • Nữ (Lan Nhi)", "linhsan:south" to "Nam • Nữ (Linh San)"
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
@@ -167,6 +174,13 @@ fun StepSheet(
                 }
                 if (options.voice == VoiceMode.OPENAI) {
                     Choices("Người dẫn chuyện", AI_VOICES, narratorVoice, enabled, onNarratorVoice)
+                }
+                if (options.voice == VoiceMode.FPT) {
+                    Choices("Người dẫn chuyện", FPT_VOICES, narratorVoice, enabled, onNarratorVoice)
+                    Text(
+                        "Miễn phí 100.000 ký tự/tháng. Miền Nam hiện chỉ có giọng nữ.",
+                        color = StudioColors.Muted
+                    )
                 }
                 if (options.voice == VoiceMode.OFFLINE) {
                     Text("Chọn giọng trong Cài đặt.", color = StudioColors.Muted)

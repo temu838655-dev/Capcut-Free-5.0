@@ -52,7 +52,9 @@ class ProjectsViewModel(app: Application) : AndroidViewModel(app) {
     fun create(uri: Uri) = reporting("Không tạo được dự án") {
         val name = VideoFiles.keep(getApplication(), uri)
         val config = graph.settings.current()
-        val options = ProjectOptions.forKeys(config.openAiKeys.isNotBlank(), config.geminiKeys.isNotBlank())
+        val options = ProjectOptions.forKeys(
+            config.openAiKeys.isNotBlank(), config.geminiKeys.isNotBlank(), config.fptKeys.isNotBlank()
+        )
         openChannel.send(graph.projects.create(name, uri.toString(), options))
     }
 

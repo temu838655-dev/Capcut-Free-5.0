@@ -75,22 +75,26 @@ public final class Engines {
         }
     }
 
-    /** Pass a null openAiKey to synthesize with the Android offline voice. */
+    /** Uses the OpenAI key, else the FPT.AI key, else the Android offline voice. */
     public static void renderVoice(Context context, File target, String srt, String profiles,
-                                   String openAiKey, String offlineVoice, double speed,
+                                   String openAiKey, String offlineVoice, String fptKey, double speed,
                                    long videoLimitMs, Progress progress) throws Exception {
         List<Srt.Cue> cues = AiVoice.clampToVideo(Srt.parse(srt), videoLimitMs);
         if (cues.isEmpty()) throw new IOException("Không còn phụ đề nằm trong thời lượng video");
         VoiceProfiles snapshot = VoiceProfiles.deserialize(profiles);
         Srt.Cue[] current = {null};
         int[] started = {0};
-        OfflineVoice offline = openAiKey == null ? new OfflineVoice(context, offlineVoice) : null;
+        FptVoice fpt = openAiKey == null && fptKey != null ? new FptVoice(fptKey, context.getCacheDir()) : null;
+        OfflineVoice offline = openAiKey == null && fpt == null ? new OfflineVoice(context, offlineVoice) : null;
         try {
             AiVoice.renderInternal(context, Uri.fromFile(target), cues, (cue, rate) -> {
                 if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
                 if (current[0] != cue) {
                     current[0] = cue;
                     progress.update(started[0]++ * 100 / cues.size());
+                }
+                if (fpt != null) {
+                    return fpt.synthesize(snapshot.voiceFor(cue), cue.text, rate);
                 }
                 if (offline == null) {
                     return AiVoice.speech(openAiKey, snapshot.voiceFor(cue), cue.text, rate);

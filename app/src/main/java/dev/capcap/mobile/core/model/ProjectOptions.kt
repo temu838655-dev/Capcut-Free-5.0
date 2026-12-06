@@ -4,7 +4,12 @@ enum class Transcriber(val title: String) { WHISPER("Giọng nói • Whisper (o
 
 enum class TranslatorKind(val title: String) { OPENAI("OpenAI"), GEMINI("Gemini"), DEVICE("Trên máy"), NONE("Không dịch") }
 
-enum class VoiceMode(val title: String) { OPENAI("Giọng AI"), OFFLINE("Giọng Android"), NONE("Không lồng tiếng") }
+enum class VoiceMode(val title: String) {
+    OPENAI("Giọng AI (OpenAI)"),
+    FPT("Giọng FPT.AI (miễn phí)"),
+    OFFLINE("Giọng Android"),
+    NONE("Không lồng tiếng")
+}
 
 data class ProjectOptions(
     val transcriber: Transcriber = Transcriber.WHISPER,
@@ -55,9 +60,13 @@ data class ProjectOptions(
         val HEIGHTS = listOf(0, 720, 1080)
 
         /** Defaults for a new project that only use providers the user has actually set up. */
-        fun forKeys(hasOpenAi: Boolean, hasGemini: Boolean): ProjectOptions = ProjectOptions(
+        fun forKeys(hasOpenAi: Boolean, hasGemini: Boolean, hasFpt: Boolean = false): ProjectOptions = ProjectOptions(
             translator = if (!hasOpenAi && hasGemini) TranslatorKind.GEMINI else TranslatorKind.OPENAI,
-            voice = if (hasOpenAi) VoiceMode.OPENAI else VoiceMode.OFFLINE
+            voice = when {
+                hasOpenAi -> VoiceMode.OPENAI
+                hasFpt -> VoiceMode.FPT
+                else -> VoiceMode.OFFLINE
+            }
         )
 
         fun decode(text: String): ProjectOptions {
