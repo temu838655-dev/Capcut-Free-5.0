@@ -7,8 +7,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
@@ -20,8 +23,9 @@ import dev.capcap.mobile.core.media.VideoThumbnails
 @Composable
 fun VideoThumb(uri: String, durationMs: Long, modifier: Modifier = Modifier, maxWidth: Int = 360) {
     val context = LocalContext.current
-    val frame by produceState<Bitmap?>(null, uri, durationMs) {
-        value = VideoThumbnails.load(context, uri, durationMs, maxWidth)
+    var frame by remember(uri) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(uri, durationMs) {
+        frame = VideoThumbnails.load(context, uri, durationMs, maxWidth)
     }
     Box(
         modifier.background(Brush.linearGradient(listOf(StudioColors.SurfaceHigh, StudioColors.Violet.copy(alpha = 0.35f))))
