@@ -155,7 +155,12 @@ fun StepSheet(
                         onOptions(options.copy(ocrRegion = it))
                     }
                 } else {
-                    Text("Âm thanh được gửi tới OpenAI. Cần video có tiếng AAC.", color = StudioColors.Muted)
+                    val note = if (options.transcriber == Transcriber.GEMINI) {
+                        "Âm thanh được gửi tới Google (Gemini), dùng chung key với bước Dịch. Cần video có tiếng AAC."
+                    } else {
+                        "Âm thanh được gửi tới OpenAI. Cần video có tiếng AAC."
+                    }
+                    Text(note, color = StudioColors.Muted)
                 }
             }
             Step.TRANSLATE -> {

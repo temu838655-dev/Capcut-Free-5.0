@@ -29,7 +29,7 @@ final class AiTranslator {
     private static final int MAX_ATTEMPTS_PER_KEY = 3;
     private static final Pattern RETRY_DELAY =
             Pattern.compile("\"retryDelay\"\\s*:\\s*\"(\\d+(?:\\.\\d+)?)s\"");
-    private static final String[] SAFETY_CATEGORIES = {
+    static final String[] SAFETY_CATEGORIES = {
             "HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH",
             "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"};
 
@@ -489,11 +489,11 @@ final class AiTranslator {
         return result;
     }
 
-    private static String oneLine(String value) {
+    static String oneLine(String value) {
         return value.trim().replaceAll("[\\r\\n]+", " ");
     }
 
-    private static String stripFence(String content) {
+    static String stripFence(String content) {
         String text = content == null ? "" : content.trim();
         if (text.startsWith("```")) {
             int newline = text.indexOf('\n');
@@ -505,7 +505,7 @@ final class AiTranslator {
         return text;
     }
 
-    private static String safeMessage(Exception error) {
+    static String safeMessage(Exception error) {
         String message = error.getMessage();
         return message == null || message.trim().isEmpty()
                 ? error.getClass().getSimpleName() : message;

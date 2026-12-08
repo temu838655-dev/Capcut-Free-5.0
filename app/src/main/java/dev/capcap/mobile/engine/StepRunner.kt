@@ -56,7 +56,7 @@ class StepRunner(
                 retriever.setDataSource(context, uri)
                 val value = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                 if (value == null || value <= 0) throw IOException("Không đọc được thời lượng video")
-                if (project.options.transcriber == Transcriber.WHISPER && project.source.isEmpty() && !hasAac(uri)) {
+                if (project.options.transcriber != Transcriber.OCR && project.source.isEmpty() && !hasAac(uri)) {
                     throw IOException("Video không có âm thanh AAC. Hãy đổi sang OCR hoặc nhập phụ đề.")
                 }
                 value
@@ -72,7 +72,16 @@ class StepRunner(
     private suspend fun transcribe(project: Project, progress: (Int?) -> Unit) {
         val uri = videoUri(project)
         val options = project.options
-        val raw = if (options.transcriber == Transcriber.WHISPER) {
+        val raw = if (options.transcriber == Transcriber.GEMINI) {
+            val config = settings.current()
+            if (config.geminiKeys.isBlank()) {
+                throw IOException("Chưa có API key Gemini. Lấy key miễn phí trong Google AI Studio rồi dán vào Cài đặt, hoặc đổi nguồn chép lời.")
+            }
+            progress(0)
+            runInterruptible(Dispatchers.IO) {
+                Engines.transcribeGemini(context, uri, config.geminiKeys, config.geminiModel) { progress(it) }
+            }
+        } else if (options.transcriber == Transcriber.WHISPER) {
             val key = settings.current().firstOpenAiKey
             if (key.isEmpty()) {
                 throw IOException("Chưa có API key OpenAI cho Whisper. Hãy thêm key trong Cài đặt hoặc đổi nguồn chép lời sang OCR.")

@@ -16,10 +16,23 @@ class DefaultOptionsTest {
         assertEquals(VoiceMode.OFFLINE, options.voice)
     }
 
-    @Test fun noKeysFallsBackToFreeOnDeviceVoiceButKeepsDefaultTranslator() {
+    @Test fun noKeysPointsToTheFreeGeminiAndOnDeviceVoice() {
         val options = ProjectOptions.forKeys(hasOpenAi = false, hasGemini = false)
-        assertEquals(TranslatorKind.OPENAI, options.translator)
+        assertEquals(TranslatorKind.GEMINI, options.translator)
+        assertEquals(Transcriber.GEMINI, options.transcriber)
         assertEquals(VoiceMode.OFFLINE, options.voice)
+    }
+
+    @Test fun transcriptionFollowsTheKeysAndPrefersFree() {
+        assertEquals(Transcriber.WHISPER, ProjectOptions.forKeys(hasOpenAi = true, hasGemini = true).transcriber)
+        assertEquals(Transcriber.WHISPER, ProjectOptions.forKeys(hasOpenAi = true, hasGemini = false).transcriber)
+        assertEquals(Transcriber.GEMINI, ProjectOptions.forKeys(hasOpenAi = false, hasGemini = true).transcriber)
+    }
+
+    @Test fun geminiTranscriberSurvivesSavingAndLoading() {
+        val saved = ProjectOptions(transcriber = Transcriber.GEMINI).encode()
+        assertEquals(Transcriber.GEMINI, ProjectOptions.decode(saved).transcriber)
+        assertEquals(Transcriber.WHISPER, ProjectOptions.decode(ProjectOptions(transcriber = Transcriber.WHISPER).encode()).transcriber)
     }
 
     @Test fun otherOptionsStayAtTheirDefaults() {

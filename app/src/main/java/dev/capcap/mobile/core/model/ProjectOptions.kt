@@ -1,6 +1,10 @@
 package dev.capcap.mobile.core.model
 
-enum class Transcriber(val title: String) { WHISPER("Giọng nói • Whisper (online)"), OCR("Chữ trên hình • OCR (trên máy)") }
+enum class Transcriber(val title: String) {
+    GEMINI("Giọng nói • Gemini (miễn phí)"),
+    WHISPER("Giọng nói • Whisper (OpenAI, trả phí)"),
+    OCR("Chữ trên hình • OCR (trên máy)")
+}
 
 enum class TranslatorKind(val title: String) { OPENAI("OpenAI"), GEMINI("Gemini"), DEVICE("Trên máy"), NONE("Không dịch") }
 
@@ -12,7 +16,7 @@ enum class VoiceMode(val title: String) {
 }
 
 data class ProjectOptions(
-    val transcriber: Transcriber = Transcriber.WHISPER,
+    val transcriber: Transcriber = Transcriber.GEMINI,
     val ocrLanguage: Int = 0,
     val ocrRegion: Int = 0,
     val translator: TranslatorKind = TranslatorKind.OPENAI,
@@ -61,7 +65,8 @@ data class ProjectOptions(
 
         /** Defaults for a new project that only use providers the user has actually set up. */
         fun forKeys(hasOpenAi: Boolean, hasGemini: Boolean, hasFpt: Boolean = false): ProjectOptions = ProjectOptions(
-            translator = if (!hasOpenAi && hasGemini) TranslatorKind.GEMINI else TranslatorKind.OPENAI,
+            transcriber = if (hasOpenAi) Transcriber.WHISPER else Transcriber.GEMINI,
+            translator = if (hasOpenAi) TranslatorKind.OPENAI else TranslatorKind.GEMINI,
             voice = when {
                 hasOpenAi -> VoiceMode.OPENAI
                 hasFpt -> VoiceMode.FPT

@@ -44,6 +44,27 @@ public final class Engines {
         return lines;
     }
 
+    /** Speech to SRT with a Gemini model: the audio is cut into short AAC clips, one request each. */
+    public static String transcribeGemini(Context context, Uri video, String keys, String model,
+                                          Progress progress) throws Exception {
+        File dir = new File(context.getCacheDir(), "gemini-audio-" + System.nanoTime());
+        if (!dir.mkdirs()) throw new IOException("Không tạo được thư mục tạm");
+        try {
+            List<GeminiTranscriber.Clip> clips = AudioChunks.split(context, video, dir,
+                    GeminiTranscriber.CHUNK_MS, GeminiTranscriber.MAX_CHUNK_BYTES);
+            return GeminiTranscriber.transcribe(clips, keys, model, new GeminiTranscriber.Http(),
+                    Thread::sleep, progress);
+        } finally {
+            File[] files = dir.listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    if (!file.delete()) file.deleteOnExit();
+                }
+            }
+            if (!dir.delete()) dir.deleteOnExit();
+        }
+    }
+
     public static String transcribeVideo(Context context, Uri video, String key) throws Exception {
         File audio = AudioExtract.extract(context, video);
         try {
