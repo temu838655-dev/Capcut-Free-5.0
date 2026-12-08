@@ -32,7 +32,7 @@ class ProjectRepository(private val context: Context, private val dao: ProjectDa
     fun observeSummaries(): Flow<List<ProjectSummary>> = dao.observeAll().map { rows ->
         rows.map {
             ProjectSummary(
-                it.id, it.name, it.durationMs, it.cueCount,
+                it.id, it.name, it.videoUri, it.durationMs, it.cueCount,
                 ProjectOptions.decode(it.options), StepStates.decode(it.steps), it.updatedAt
             )
         }

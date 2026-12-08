@@ -1,6 +1,8 @@
 package dev.capcap.mobile.feature.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +47,8 @@ class Playback(val player: ExoPlayer) {
         private set
     var duration by mutableLongStateOf(0L)
         private set
+    var playing by mutableStateOf(false)
+        private set
     var error by mutableStateOf<String?>(null)
 
     fun seekTo(ms: Long) {
@@ -53,15 +57,34 @@ class Playback(val player: ExoPlayer) {
         position = target
     }
 
-    fun refresh() {
+    fun togglePlay() {
         if (player.mediaItemCount == 0) return
+        if (playing) {
+            player.pause()
+        } else {
+            if (player.playbackState == Player.STATE_ENDED) seekTo(0)
+            player.play()
+        }
+        playing = wantsToPlay()
+    }
+
+    fun refresh() {
+        if (player.mediaItemCount == 0) {
+            playing = false
+            return
+        }
         position = player.currentPosition
         duration = player.duration.coerceAtLeast(0)
+        playing = wantsToPlay()
     }
+
+    private fun wantsToPlay(): Boolean =
+        player.playWhenReady && player.playbackState != Player.STATE_ENDED && player.playbackState != Player.STATE_IDLE
 
     fun reset() {
         position = 0
         duration = 0
+        playing = false
         error = null
     }
 }
@@ -117,8 +140,21 @@ fun VideoPreview(
             EmptyState("Chưa có video", "Chọn video cho dự án này.", "Chọn video", onPickVideo)
         } else {
             AndroidView(
-                factory = { PlayerView(it).apply { player = playback.player } },
+                factory = {
+                    PlayerView(it).apply {
+                        player = playback.player
+                        useController = false
+                    }
+                },
                 modifier = Modifier.matchParentSize()
+            )
+            Box(
+                Modifier.matchParentSize().clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClickLabel = "Phát hoặc dừng",
+                    onClick = playback::togglePlay
+                )
             )
             if (options.burnSubtitles) CaptionLayer(playback, cues, options, Modifier.matchParentSize())
             playback.error?.let { message ->

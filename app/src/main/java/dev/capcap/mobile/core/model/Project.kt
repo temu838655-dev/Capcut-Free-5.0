@@ -20,6 +20,7 @@ data class Project(
 data class ProjectSummary(
     val id: Long,
     val name: String,
+    val videoUri: String,
     val durationMs: Long,
     val cueCount: Int,
     val options: ProjectOptions,

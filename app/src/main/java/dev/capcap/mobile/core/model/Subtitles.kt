@@ -15,12 +15,30 @@ data class CueRow(
 data class Tracks(val source: List<Cue>, val translated: List<Cue>)
 
 object SubtitleFormat {
+    private const val MAX_CLOCK_MS = 359_999_999L
     private val timePattern = Regex("(?:(\\d{1,4}):)?([0-5]?\\d):([0-5]\\d)(?:[,.](\\d{1,3}))?")
 
     fun time(ms: Long): String = String.format(
         Locale.ROOT, "%02d:%02d:%02d,%03d",
         ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000
     )
+
+    /** Short clock for the player: m:ss, or h:mm:ss from one hour; capped at 99:59:59. */
+    fun clock(ms: Long): String {
+        val seconds = ms.coerceIn(0L, MAX_CLOCK_MS) / 1000
+        val hours = seconds / 3600
+        val minutes = seconds / 60 % 60
+        val rest = seconds % 60
+        return if (hours > 0) {
+            String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, rest)
+        } else {
+            String.format(Locale.ROOT, "%d:%02d", minutes, rest)
+        }
+    }
+
+    /** "position / total"; the total is unknown (shown as --:--) until the video reports a duration. */
+    fun clockPair(positionMs: Long, totalMs: Long): String =
+        if (totalMs <= 0) "${clock(positionMs)} / --:--" else "${clock(positionMs.coerceAtMost(totalMs))} / ${clock(totalMs)}"
 
     fun parseTime(text: String): Long? {
         val match = timePattern.matchEntire(text.trim()) ?: return null

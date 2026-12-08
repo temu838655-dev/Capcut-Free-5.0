@@ -135,7 +135,7 @@ fun StepSheet(
     onDismiss: () -> Unit
 ) {
     val enabled = !busy
-    Sheet(step.title, onDismiss) {
+    Sheet(if (step == Step.EXPORT) "Phụ đề và xuất" else step.title, onDismiss) {
         when (step) {
             Step.PREPARE -> {
                 Text("Kiểm tra video đọc được và lấy thời lượng.", color = StudioColors.Muted)
@@ -231,7 +231,7 @@ fun StepSheet(
             }
         }
         Button(onClick = onRun, enabled = enabled && PipelinePlan.enabled(step, options), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text("Chạy bước này")
+            Text(if (step == Step.EXPORT) "Xuất video" else "Chạy bước này")
         }
     }
 }
